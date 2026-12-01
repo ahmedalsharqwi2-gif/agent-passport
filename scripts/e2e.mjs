@@ -1,4 +1,3 @@
-/* global document, axe */
 // Browser e2e against a locally served site (default http://localhost:8765).
 // Usage: node scripts/e2e.mjs   (CHROME=/path/to/chrome, BASE=http://host:port/)
 import puppeteer from 'puppeteer-core';
