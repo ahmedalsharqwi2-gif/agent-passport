@@ -197,7 +197,7 @@ export class AssistantMount {
    * :param args: The action's arguments.
    * :return: Details by label, {refusal: reason}, or {} when the action has none.
    */
-  static reviewDetails(action, args) {
+  static reviewDetails() {
     // TODO: return details for each irreversible action, for example:
     // if (action === "<irreversible_action>") {
     //   const check = App.page.checkOrder(args);

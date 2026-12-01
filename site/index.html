@@ -37,6 +37,12 @@
     <section id="explorer" aria-labelledby="ex-h">
       <h2 id="ex-h">Agent explorer</h2>
       <div id="explorer-list" class="grid"></div>
+      <h3>Register an agent manifest</h3>
+      <p>Paste a manifest as JSON. It is validated against a strict schema and shown as plain text. Registering grants nothing.</p>
+      <label for="reg-json">Manifest JSON</label>
+      <textarea id="reg-json" rows="6" spellcheck="false">{"id":"example-agent","name":"Example agent","publicKey":{"kty":"OKP","crv":"Ed25519","x":"11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo"},"capabilities":[{"name":"doc.read","scopes":["synthetic:reports"]}]}</textarea>
+      <div class="row"><button id="reg-button" type="button">Register manifest</button></div>
+      <p id="reg-result" role="status"></p>
     </section>
 
     <section id="playground" aria-labelledby="pg-h">

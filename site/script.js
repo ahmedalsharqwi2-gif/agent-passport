@@ -12,6 +12,19 @@ export class Page {
   onChange(fn) { this.listeners.push(fn); }
   #changed() { for (const fn of this.listeners) fn(); }
   agentIds() { return this.world.agentIds(); }
+  // Register an external agent manifest (untrusted text). Validation is the SDK schema check.
+  registerManifestJson(text) {
+    try {
+      if (typeof text !== "string" || text.length > 20000) return { ok: false, reason: "manifest too large" };
+      const m = JSON.parse(text);
+      this.world.registry.register(m);
+      this.external = [...(this.external || []).filter((x) => x.id !== m.id), m];
+      this.#changed();
+      return { ok: true, id: m.id };
+    } catch (e) {
+      return { ok: false, reason: String(e.message).slice(0, 200) };
+    }
+  }
   getState() { return this.world.getState(); }
   auditEntries() { return this.world.authz.audit.entries.map((e) => ({ seq: e.seq, at: e.at, ...e.event })); }
 
@@ -54,11 +67,17 @@ class View {
     page.onChange(render);
     render();
     View.playground(page);
+    View.registerForm(page);
   }
 
   static explorer(page) {
     const root = document.querySelector("#explorer-list");
     View.clear(root);
+    for (const m of page.external || []) {
+      root.append(View.el("article", { class: "card external" },
+        View.el("h3", {}, m.name), View.el("p", { class: "mono" }, `id ${m.id}`), View.el("p", { class: "mono" }, `key ${String(m.publicKey.kid || "(no kid)").slice(0, 16)}`),
+        View.el("p", {}, "Declares: " + m.capabilities.map((c) => `${c.name} [${c.scopes.join(", ")}]`).join("; ")), View.el("p", {}, "Registered from pasted JSON. Holds no credential.")));
+    }
     for (const a of page.getState().agents) {
       const caps = a.declaredCapabilities.map((c) => `${c.name} [${c.scopes.join(", ")}]`).join("; ") || "none";
       const creds = a.credentials.length
@@ -97,6 +116,15 @@ class View {
       const detail = Object.entries(e).filter(([k]) => !["seq", "at", "decision"].includes(k)).map(([k, v]) => `${k}=${typeof v === "object" ? JSON.stringify(v) : v}`).join(" ");
       root.append(View.el("tr", {}, View.el("td", {}, String(e.seq)), View.el("td", {}, e.at.slice(11, 19)), View.el("td", { class: `d-${e.decision}` }, e.decision), View.el("td", { class: "mono" }, detail)));
     }
+  }
+
+  static registerForm(page) {
+    const ta = document.querySelector("#reg-json");
+    const out = document.querySelector("#reg-result");
+    document.querySelector("#reg-button").addEventListener("click", () => {
+      const r = page.registerManifestJson(ta.value);
+      out.textContent = r.ok ? `Registered ${r.id}. It has no credential, so every request from it is denied.` : `Rejected: ${r.reason}`;
+    });
   }
 
   static playground(page) {

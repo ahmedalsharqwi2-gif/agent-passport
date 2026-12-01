@@ -25,3 +25,6 @@ th,td { border:1px solid var(--line); padding:5px 8px; text-align:left; vertical
 .d-deny,.d-human_reject,.d-revoke { color:var(--bad); font-weight:600; } .d-allow,.d-human_approve,.d-issue { color:var(--ok); font-weight:600; } .d-pending_consent { color:var(--warn); font-weight:600; }
 footer { text-align:center; color:var(--muted); font-size:.85rem; padding:20px; }
 @media (max-width:600px){ .hero h1{font-size:2rem} }
+
+textarea { width:100%; font:.85rem ui-monospace,Menlo,Consolas,monospace; border:1px solid var(--line); border-radius:6px; padding:8px; }
+label { font-weight:600; }

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { SignJWT, importJWK, exportJWK, generateKeyPair } from 'jose';
+import { SignJWT, exportJWK, generateKeyPair } from 'jose';
 import { generateAgentKeys, Registry, Authorizer, issueCredential, signRequest, assertSafeUrl, fetchManifest, escapeHtml, validateManifest } from '../site/sdk/index.js';
 
 async function world(opts = {}) {
