@@ -102,6 +102,7 @@ class Page {
     return {
       gateway: "AgentPassport issuer plus two independent services that each verify requests on their own origin",
       note: "The assistant cannot approve, reject, issue or revoke. Those are done by the human on this page.",
+      services: [{ name: "Passport Travel", link: SERVICES.travel }, { name: "Passport Documents", link: SERVICES.documents }],
       agents, pendingApprovals: (approvals.body.approvals || []).filter((x) => x.status === "pending").map((x) => ({ id: x.id, agent: x.agent_id, audience: x.audience, capabilities: x.caps })),
       lastResult: this.last ? { agent: this.last.agentId, capability: this.last.capability, scope: this.last.scope, outcome: this.last.outcome, reason: this.last.reason } : null,
     };

@@ -1,0 +1,17 @@
+[1] AI agents now call other agents and services. But how does a service know the caller is allowed to ask? AgentPassport is an open-source trust layer for exactly that.
+
+[2] An agent holds its own key. An issuer signs a short credential for one service and named scopes. Every request is signed again. And the service itself checks it, on its own origin, not just the page.
+
+[3] Here a travel planner searches EU trips. This is a real call to a separate site, Passport Travel. Allowed. Now it asks for a scope it was never given. Denied, by the service.
+
+[4] The untrusted agent has no credential. Same result. The default is no.
+
+[5] Reading contracts is sensitive, so the request waits for the owner. The owner approves, and the credential now carries that approval. The service checks the claim before it answers.
+
+[6] The owner can revoke at any time. The next request fails, because the service asks the issuer on every call.
+
+[7] The playground runs thirteen real scenarios: bad signature, expired, wrong recipient, replay, revocation, and a prompt injection hidden in a document. Each one is checked against the expected result.
+
+[8] Every decision goes into a hash-chained audit log. Edit one row, and verification fails. It is tamper-evident, not tamper-proof.
+
+[9] AgentPassport. Open source, free to run, and every demo uses synthetic data.

@@ -20,8 +20,8 @@
     "mock": false,
     "byok_router": "https://api.otari.ai/api/v1"
   },
-  "allowed_peers": [],
-  "peer_policy": { "mode": "closed", "deny_origins": [], "note": "Local agents and page-local actions only." },
+  "allowed_peers": ["https://passport-travel.pages.dev", "https://passport-documents.pages.dev"],
+  "peer_policy": { "mode": "closed", "deny_origins": [], "note": "This site calls the partner sites in allowed_peers after the visitor agrees on a card." },
   "agent_mcp": {
     "protocol": "nsdeploy-agent-mcp/v1",
     "network": "passport",
