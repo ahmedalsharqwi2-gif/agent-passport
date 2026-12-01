@@ -89,6 +89,16 @@ const wrong = await generateKeyPair("EdDSA", { extractable: false });
     r = await ownerPost(w, s, "/api/revocations", { jti: c2.jti }); assert.deepEqual((await r.json()).revoked, [c2.jti]);
     r = await call(w, s, "documents", c2.credential, "doc.read", "synthetic:contracts", { agentId: "agent_docs0001" });
     assert.equal(r.status, 403); assert.match((await r.json()).reason, /revoked/);
+    // claim needs the agent's own key; limits can only narrow
+    { const { r: rr, body: pp } = await getCred(w, s, w.documents, [{ name: "doc.read", scopes: ["synthetic:contracts"] }], "agent_docs0009");
+      assert.equal(rr.status, 202);
+      await ownerPost(w, s, `/api/approvals/${pp.approvalId}/decision`, { decision: "approve", limitScopes: [] });
+      let cc = await post(`${w.issuer}/api/credentials/claim`, { approvalId: pp.approvalId, agentJwk: s.jwk }); assert.equal(cc.status, 403); // narrowed to nothing means rejected
+    }
+    { const { body: pp } = await getCred(w, s, w.documents, [{ name: "doc.read", scopes: ["synthetic:contracts"] }], "agent_docs0010");
+      await ownerPost(w, s, `/api/approvals/${pp.approvalId}/decision`, { decision: "approve" });
+      const other2 = await generateKeyPair("EdDSA", { extractable: true });
+      const cc = await post(`${w.issuer}/api/credentials/claim`, { approvalId: pp.approvalId, agentJwk: await exportJWK(other2.publicKey) }); assert.equal(cc.status, 403); }
     // rejection path
     const { body: p2 } = await getCred(w, s, w.documents, [{ name: "doc.read", scopes: ["synthetic:contracts"] }], "agent_docs0002");
     await ownerPost(w, s, `/api/approvals/${p2.approvalId}/decision`, { decision: "reject" });
@@ -132,3 +142,14 @@ test("expired credential and request are rejected", async () => {
   } finally { await w.close(); }
 });
 void publicOnly;
+
+test("a service denies when the issuer is unreachable (fails closed)", async () => {
+  const { createService } = await import("../site/sdk/service.js");
+  const { SERVICES } = await import("../site/sdk/catalog.js");
+  const { travelResources } = await import("../site/sdk/resources.js");
+  const { createD1 } = await import("./helpers/d1.js");
+  const h = createService({ id: "travel", name: "t", catalog: SERVICES.travel.capabilities, resources: travelResources, issuerUrl: "http://127.0.0.1:1", allowedOrigins: [] });
+  const r = await h(new Request("http://127.0.0.1:9/api/invoke", { method: "POST", headers: { authorization: "AgentPassport abc.def.ghi" }, body: "{}" }), { DB: createD1() });
+  assert.ok(r.status >= 400);
+  assert.equal((await r.json()).allowed ?? false, false);
+});

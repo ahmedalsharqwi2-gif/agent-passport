@@ -1,40 +1,34 @@
-# Completion matrix (updated 2026-12-01 20:00 Cairo)
+# Completion matrix (V2, updated 2026-12-02 01:30 Cairo)
 
-Only DONE items have evidence listed. "Verified" means a test in `tests/` passes locally (Node 22, `npm test`). Nothing has been deployed, so nothing is verified in production.
+DONE means evidence is listed and was run. "Local" means Node 22 or headless Chrome against `scripts/dev-world.mjs` (three localhost origins). Production still serves the earlier version (master d88ba13) until the V2 deploy is promoted, so V2 items are NOT verified in production yet.
 
-| Area | Requirement | Status | Evidence |
+| Phase | Requirement | Status | Evidence |
 |---|---|---|---|
-| Compliance | docs/COMPETITION_COMPLIANCE.md from official rules | DONE (draft, re-check before submit) | file in repo |
-| Compliance | Conforming open agentic website: agent-manifest.json, network JSON, runtime, interaction UI, BYOK panel | PARTIAL: all files exist and the skill's `build_network.mjs` passes (one warning: CRUSE off). Chat with a real model not tested (no key). Not deployed. | local build output, headless Chrome load |
-| Core | Ed25519/JWS credentials via `jose` | DONE locally | tests/security.test.js |
-| Core | Verification: signature, audience, expiry, subject binding | DONE locally | same |
-| Core | Revocation | DONE locally | same |
-| Core | Deny-by-default policy, scope and capability match | DONE locally | same |
-| Core | Human consent (approve, reject, limit) | DONE locally (limit can only narrow; limited-away scope is rejected) | tests/security.test.js |
-| Core | Hash-chained audit log | DONE locally (tamper-evident, not tamper-proof) | same |
-| Security tests | forged, expired, revoked, wrong audience, replay, scope escalation, alg none/HS256, SSRF guard, schema, escaping | DONE locally (18 SDK tests plus 1 demo test pass) | `npm test` |
-| Security tests | Real CSP, CSRF behavior, XSS in rendered pages | DONE for what exists: e2e registers a hostile manifest (img/script payloads) and checks it renders as text with no elements created and no dialog; page CSP meta produces no violations. CSRF: no cookie-authenticated endpoints exist, so no CSRF test applies; consent buttons are same-page click handlers only | e2e run |
-| Registry | Register, discover by capability, JWKS | PARTIAL: in memory, no UI | code |
-| Manifest fetch | HTTPS-only guard with size and timeout limits | PARTIAL: URL literal checks only. DNS rebinding to private IPs cannot be checked in a browser; documented limit | tests |
-| Demo agents | Three real agents with flows | DONE locally: permit, scope denial, human approval, untrusted denial, replay denial, revoke, audit | tests/demo.test.js; scripts/e2e.mjs run in headless Chrome |
-| UI | Landing, explorer, playground, approval dashboard, audit table, manifest paste form | DONE locally (axe-core WCAG 2 A/AA: 0 violations; no manual screen reader or keyboard review; no design review yet) | docs/screenshots/local-run.png (local, not production) |
-| Hosting | GitHub Pages deployment, tested live | TODO (needs Ahmed's approval to publish) | none |
-| Lint/types/e2e | Lint, type checks, browser e2e | PARTIAL: ESLint passes (`npm run lint`); e2e 12/12 checks pass in headless Chrome (`npm run e2e` with the site served locally); no type checking | local runs |
-| Screenshots | Real screenshots of the live site | TODO | none |
-| Video | Under 2 min, YouTube, Ahmed explains | PARTIAL: script drafted (docs/VIDEO_SCRIPT.md, 1:45 target). Not recorded, not uploaded; needs Ahmed's voice and a deployed site | script |
-| Submission | Devpost description | DRAFT (docs/DEVPOST_DESCRIPTION.md). Entry not created or submitted; needs Ahmed's go-ahead | draft |
-| Threat model | Threats tied to tests | DONE (docs/THREAT_MODEL.md) | file |
-| Performance | Load check | Local only: 122 requests, 546 KB, 2.6 s on localhost, many from the unbundled jose build. Not tested on a real host | local run |
-| Keyboard | Tab order and focus | Automated check only: 37 focus stops reached, visible outline on all. No manual screen-reader pass | local run |
+| 1 | Audit and baseline | DONE | docs/compliance/report.md (earlier version) |
+| 2 | Official spec compliance on the live site | DONE for the earlier production version (18/18). V2 not yet re-run live | scripts/compliance.mjs, docs/compliance/report.{md,json} |
+| 3 | Real cross-origin interoperability | DONE locally: issuer, travel and documents on three origins, 13 scenarios pass. Partner sites pass the official `build_network.mjs` and `check_partner.mjs`. NOT deployed yet | tests/scenarios.test.js, tests/protocol.test.js, check_partner output |
+| 3 | Peer wiring of partner networks into the assistant | TODO: needs the deployed partner URLs | none |
+| 4 | Service-side enforcement, rate limit, SECURITY.md, THREAT_MODEL.md | DONE locally. Rate limit is per isolate, best effort | docs/THREAT_MODEL.md, SECURITY.md, tests |
+| 5 | Persistence and audit export/verify | DONE locally: keys and session in IndexedDB, reload persists, export, verify, edited-copy detection. Local logs are not called tamper-proof | e2e checks |
+| 6 | Premium UI, dark and light, responsive, accessible | DONE locally: axe WCAG A/AA 0 violations in both themes, 12/12 visible focus stops, no mobile overflow. No manual screen-reader review | scripts/e2e.mjs, docs/screenshots/local-*.png |
+| 7 | 13-scenario playground | DONE locally 13 of 13 (scenarios 8 and 9 use a scripted owner decision, labeled) | tests/scenarios.test.js, e2e |
+| 8 | Developer SDK, docs, minimal integration example | DONE locally. Not published to any registry | docs/SDK.md, examples/minimal-service.mjs (run) |
+| 9 | Assistant runtime verification with a real provider | TODO: needs a model key through a vault link or an Otari login. Not tested | none |
+| 10 | Automated QA | PARTIAL: `npm test` 22/22, eslint clean, e2e 24/24 local, `npm audit` 0 vulnerabilities, secret scan found no secrets. Firefox and a real mobile device not tested. Live e2e not run against V2 | local runs |
+| 11 | Submission materials | PARTIAL: description draft in docs/DEVPOST_DESCRIPTION.md. Not submitted | draft |
+| 12 | 105 to 115 s demo video | NOT DONE: script and narration text drafted (docs/VIDEO_SCRIPT.md). Not recorded. Narration approach is Ahmed's decision | script |
+| 13 | Commit on dev/v2, PR, redeploy | PARTIAL: dev/v2 pushed by the integrator up to c59c0ad; later commits are in the bundle. No PR yet. Not deployed | git log |
 
 ## Known limitations
-- Persistence is not implemented (in-memory only).
-- Replay cache and revocations are per tab; no cross-tab or cross-device state.
-- No server-side enforcement by design (spec: no server-side runtime).
-- `Registry` trusts manifests it is given; discovery over the network is not yet built.
+- Per-isolate rate limit. Cloudflare free-tier daily limits apply and return errors past them.
+- Audit chain is tamper-evident, not tamper-proof.
+- Owner session is trust-on-first-use.
+- Demo agents run in the browser tab; the injection scenario uses a scripted agent.
+- Not independently audited.
 
 ## Next
-1. Manual keyboard and visual review, mobile check, performance check.
-2. Test chat with a real model key (needs a user-provided key or Otari login).
-3. Deployment (needs Ahmed's approval; prefer a host that supports `_headers`).
-4. Decide `callerOrigins` for the bridge and the project license.
+1. Deploy preview and the two partner projects; run live e2e and compliance on the V2 URLs.
+2. Wire partner networks as assistant peers; re-run check_partner on the live URLs.
+3. Assistant test with a real model (needs a key).
+4. Record the video once Ahmed decides how it is narrated.
+5. PR, judge-style review, promote to production.

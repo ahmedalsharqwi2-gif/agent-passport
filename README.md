@@ -1,28 +1,40 @@
 # AgentPassport
 
-Open-source trust and authorization layer for AI agents, built as an open agentic website for the Open Agentic Web Challenge. It runs entirely in the browser on static hosting. No server code.
+Open-source trust and authorization layer for AI agents, built as an open agentic website for the Open Agentic Web Challenge. Agents carry signed, scoped credentials. The service they call verifies every request on its own origin and denies anything not granted. A human approves sensitive access and can revoke it. Every decision is logged in a hash-chained audit log.
 
-Live: https://agent-passport-7aa.pages.dev (Cloudflare Pages free tier, Git-connected, production branch `master`, no build command, output directory `site`). Status and evidence: docs/COMPLETION_MATRIX.md and docs/compliance/report.md.
+Live: https://agent-passport-7aa.pages.dev (Cloudflare Pages free tier). Production currently serves the earlier in-tab version until the V2 deploy is promoted. Status and evidence: docs/COMPLETION_MATRIX.md.
 
-## What exists
-- `site/sdk/index.js`: issue, verify, authorize, consent, revoke, audit, SSRF guard. Crypto only via `jose`.
-- `site/demo.js`: three real in-tab agents with Ed25519 keys and synthetic data.
-- `site/`: landing page, agent explorer, playground, approvals dashboard, audit log, optional BYOK assistant (runtime copied from the spec repo).
-- `site/agent-manifest.json`, `site/passport.hocon` (source) and `site/passport.network.json` (built).
+## Architecture
+Three independently deployed origins:
+- AgentPassport (`site/`, issuer API in `functions/`): the UI, the issuer and the assistant.
+- Passport Travel (`services/travel`) and Passport Documents (`services/documents`): synthetic services, each a Pages Function verifier plus an official agentic website (manifest, network, bridge).
+- One Cloudflare D1 database (`schema.sql`, `migrations/`) shared by the three for sessions, approvals, credentials, revocations, replay ids and per-service hash-chained audit.
+See docs/ARCHITECTURE.md and docs/SDK.md.
 
-## Run
+## Run it locally
+Needs Node 22. Chrome for the browser checks.
 ```
 npm install
-npm test                      # SDK and demo unit tests (security tests)
-node /path/to/agentic-web/skills/agentify-website/scripts/serve_site.mjs site --port 8765
-node scripts/e2e.mjs          # browser e2e against http://localhost:8765 (needs Chrome); BASE=<url> for the live site
-SPEC_DIR=/path/to/agentic-web node scripts/compliance.mjs <live url>   # writes docs/compliance/report.{json,md}
+npm test                          # unit, protocol and 13-scenario tests against three real localhost origins
+npm run lint
+node scripts/dev-world.mjs        # site+issuer :8780, travel :8781, documents :8782, in-memory D1
+BASE=http://127.0.0.1:8780/ node scripts/e2e.mjs      # browser e2e (run in another terminal)
+SPEC_DIR=/path/to/agentic-web node scripts/build-partners.mjs   # regenerate partner sites
+SPEC_DIR=/path/to/agentic-web node scripts/compliance.mjs <live url>
+node examples/minimal-service.mjs # protect one endpoint
 ```
 
-## Honest limits
-- The three agents and the gateway share one tab. This is a same-origin simulation, not three hosts.
-- Nothing is persisted. Replay cache, revocations and audit live in the tab.
-- Audit log is tamper-evident locally, not tamper-proof.
-- Response headers (CORS for public files, CSP for the sandbox worker, nosniff) come from `site/_headers`, which Cloudflare Pages applies. The page CSP is a meta tag. GitHub Pages would not apply `_headers`.
+## Deploy (free tier)
+1. Create a D1 database and apply `schema.sql`.
+2. `node scripts/gen-issuer-key.mjs /tmp/issuer.jwk.json`, put the printed public JWK in `site/.well-known/jwks.json`, upload the private file as the `ISSUER_PRIVATE_JWK` Pages secret, then delete it.
+3. Main project: bind D1 as `DB`; set `APP_ORIGINS` and `SERVICE_ORIGINS`.
+4. `node scripts/build-services.mjs`, then deploy `dist/travel` and `dist/documents` as two Pages projects with `DB`, `ISSUER_URL` and `APP_ORIGINS`.
+Nothing here publishes to an external package registry.
 
-Docs: docs/COMPETITION_COMPLIANCE.md, docs/ARCHITECTURE.md. Started 2026-12-01. License: Apache-2.0.
+## Honest limits
+- All data is synthetic. Demo agents run in your browser tab. The injection scenario uses a scripted agent.
+- Rate limiting is per isolate and best effort. Free-tier limits apply.
+- The audit log is tamper-evident, not tamper-proof.
+- Not independently audited. See SECURITY.md and docs/THREAT_MODEL.md.
+
+Docs: docs/COMPETITION_COMPLIANCE.md, docs/ARCHITECTURE.md, docs/SDK.md. License: Apache-2.0.

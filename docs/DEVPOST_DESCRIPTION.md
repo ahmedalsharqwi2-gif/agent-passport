@@ -1,43 +1,43 @@
 # Devpost description (draft, not submitted)
 
-Do not publish claims that are not true on the live site on the day of submission. Update the bracketed items after deployment and re-run the e2e checks against the live URL.
+Draft. Do not publish claims that are not true on the live site on the day of submission. Update the bracketed items after deployment and re-run the e2e checks against the live URL.
 
 ## Tagline
-A passport and border check for AI agents, running entirely in your browser.
+A passport and border check for AI agents. Services verify every request themselves.
 
 ## Inspiration
 Agents are starting to call other agents across sites. Today a receiving agent usually has to trust the caller or build its own checks. The open agentic web needs a small, open, auditable way to say who an agent is, what it may do, and who approved it.
 
 ## What it does
-AgentPassport is an open agentic website and an open-source SDK for trust and authorization between agents.
-- Agents publish manifests with a public key and declared capabilities.
-- An issuer signs short-lived Ed25519 credentials (JWS) for one agent, one audience and named scopes.
-- Agents sign each request with their own key.
-- A deterministic policy engine checks signature, audience, expiry, revocation, capability and scope. Anything not granted is denied. A language model is never the final authority.
-- Sensitive capabilities wait for a human to approve, limit or reject. Credentials can be revoked at any time.
-- Every decision is written to a hash-chained audit log.
-The live site has a landing page, an agent explorer, a playground with three demo agents on synthetic data (a travel planner that is permitted, a document analyst that needs human approval, and an untrusted agent that is denied), an approvals dashboard and an audit table. An optional assistant lets a visitor use their own LLM key to make an agent request access. It cannot approve, issue or revoke.
+AgentPassport is an open agentic website and an open-source SDK for trust and authorization between agents and the services they call.
+- Each agent has its own Ed25519 key, kept non-extractable in the browser.
+- An issuer signs short-lived credentials (JWS) bound to that key, for one service and named scopes.
+- Every request is signed again by the agent, bound to the method, URL, body and a one-time id.
+- Two partner services on separate origins, Passport Travel and Passport Documents, verify each request themselves: signature, issuer, audience, expiry, live revocation, replay, scope, and a human-approval claim for sensitive scopes. Anything not granted is denied. A language model is never the final authority.
+- Sensitive scopes wait for a human. The owner approves, narrows or rejects with a signature from a browser key, and can revoke at any time.
+- Every decision goes in a hash-chained audit log per service. You can export it, verify it, and see an edited copy fail.
+The site has an agent explorer, a 13-scenario playground that makes real cross-origin calls (bad signature, expired, wrong recipient, unauthorized scope, replay, approval waiting, approval, rejection, revocation, rejected after revocation, real cross-origin call, prompt injection), an approvals dashboard, and an audit view. An optional assistant lets a visitor use their own model key to make an agent request access. It cannot approve, issue or revoke.
 
 ## How we built it
-- Conforms to the open agentic web spec: `agent-manifest.json`, a resolved Neuro SAN-style network JSON built from HOCON, the reference browser runtime, and a bring-your-own-key settings panel. No server-side code, and the host pays for no model calls.
-- Crypto uses the maintained `jose` library (Ed25519, JWS, JWK). No hand-rolled primitives.
-- Security tests cover forged, expired and revoked credentials, wrong audience, replay, scope escalation, algorithm confusion, SSRF URL checks, schema checks, XSS in the rendered page, and audit tamper detection. [Update with the live test counts.]
-- Browser e2e runs in headless Chrome, plus an axe-core WCAG 2 A/AA scan.
+- Open agentic website spec: each of the three sites has `agent-manifest.json`, a network JSON built by the official script, a bridge, and the upstream browser runtime. The host pays for no model calls.
+- Crypto only through the maintained `jose` library and WebCrypto. No hand-rolled primitives.
+- Cloudflare Pages, Pages Functions and D1, all on free plans.
+- [Update with live numbers after deployment.] Local evidence: 22 unit, protocol and scenario tests, 24 browser checks including axe WCAG A/AA in both themes, `npm audit` 0 vulnerabilities.
 
 ## Challenges
-Fitting a trust layer into a browser-only model: no server means no central registry, no durable state and no response headers on some free hosts. We documented those limits instead of hiding them. See docs/THREAT_MODEL.md.
+A browser cannot protect a service, so the checks had to live on the service's own origin while the agent model stays in the browser. Free-tier limits and the lack of tamper-proof storage are documented in docs/THREAT_MODEL.md.
 
 ## Accomplishments
-A working end-to-end flow you can click through in a minute: permit, deny, approve, replay denied, revoke, audit.
+A flow you can click through in a minute: permit, deny by the service, human approval, revoke, replay rejected, verified audit chain, all across separate origins.
 
 ## What we learned
 Keeping the decision in plain code, and keeping the LLM out of approval, makes the system easier to test and explain.
 
 ## What's next
-Non-extractable keys, cross-origin demo agents on separate hosts, persistent storage, signed revocation lists, and a published SDK package.
+Signed revocation lists, a published SDK package, hardware-backed owner keys and key recovery.
 
 ## Limits (stated plainly)
-The three demo agents and the gateway run in one browser tab with synthetic data. State is not saved. Not independently audited.
+Synthetic data only. Demo agents run in your browser tab and the injection scenario uses a scripted agent. Rate limiting is best effort and the audit log is tamper-evident, not tamper-proof. Not independently audited.
 
 ## Links
 - Live site: [URL after deployment]
@@ -48,4 +48,4 @@ The three demo agents and the gateway run in one browser tab with synthetic data
 New project. First commit 2026-12-01, after the submission period opened on 2026-11-11.
 
 ## Built with
-JavaScript, jose, Neuro SAN network JSON, the open agentic web browser runtime, WebCrypto.
+JavaScript, jose, WebCrypto, Cloudflare Pages, Pages Functions, D1, Neuro SAN network JSON, the open agentic web browser runtime.

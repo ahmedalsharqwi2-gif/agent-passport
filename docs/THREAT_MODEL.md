@@ -1,44 +1,49 @@
-# Threat model
+# Threat model (V2)
 
-Scope: the AgentPassport SDK (`site/sdk/index.js`), the demo world (`site/demo.js`) and the page (`site/`). Every "Covered by" entry names a test that exists in the repo. Nothing is claimed beyond those tests.
+Scope: the issuer API (`site/sdk/issuer.js`), the two service verifiers (`site/sdk/service.js`, wired in `services/*/functions`), the wire protocol (`site/sdk/protocol.js`), the browser client (`site/sdk/client.js`), the page (`site/app.js`) and the original in-tab SDK (`site/sdk/index.js`). Every "Covered by" entry names a test in the repo. Nothing is claimed beyond those tests. "Local" means run against three localhost origins in Node. Production status is in COMPLETION_MATRIX.md.
 
 ## Assets
-- Decision integrity: only a valid, unexpired, unrevoked credential for the right audience, capability and scope is allowed.
-- Human control: approve, limit, reject and revoke are done by the person on the page.
+- Decision integrity: a request succeeds only with a valid, unexpired, unrevoked credential for this service, capability and scope, signed by the key the credential is bound to.
+- Human control: approving, rejecting and revoking require the owner's signature.
 - Audit trail of every decision.
-- The visitor's LLM key (held by the reference runtime in browser storage, per the spec).
+- The visitor's model key (held by the reference runtime in browser storage, per the spec).
 
 ## Trust boundaries
-- Agent manifests and agent output are untrusted text.
-- The LLM is untrusted for authorization. It can only call `request_access` and `get_passport_state`. It has no tool to approve, issue or revoke.
-- The browser tab is trusted. A compromised tab, extension or device is out of scope.
+- The partner service is the enforcement point. The browser is not trusted to protect a service: a denial shown only in the page would not protect anything. Each service verifies on its own origin.
+- The issuer is the single trust root. Services fetch its public keys and ask it for revocation status on every request.
+- Agent output, manifests and document text are untrusted data. The language model has no tool to approve, issue or revoke and is never in the decision path.
+- A compromised browser profile, extension or device is out of scope. It could use the keys stored for that profile.
 
 ## Threats and controls
 | Threat | Control | Covered by |
 |---|---|---|
-| Forged credential | EdDSA signature checked against the issuer's registered key | tests/security.test.js "forged credential" |
-| Expired or not-yet-valid credential | `exp`, `nbf` enforced by jose | "expired credential" |
-| Revoked credential | Revocation list checked on every request | "revoked credential"; demo "revoke" |
-| Wrong audience | `aud` must equal the gateway id | "wrong audience" |
-| Replay of a signed request | Per-request `jti` cache with a time window | "replay"; e2e "replay denied" |
-| Stolen credential used by another agent | Request is signed by the holder; credential `sub` must equal the requester | "subject mismatch" |
-| Scope or capability escalation | Exact match against granted capability and scope; deny by default | "scope and capability escalation"; e2e |
-| Algorithm confusion (`none`, HS256) | Only EdDSA accepted; header `typ` checked | "alg=none and HS256" |
-| Consent bypass | Consent required per capability (function option); only the human-facing `approve` records it | "human consent" tests |
-| Consent widening | "limit" can only narrow; a scope limited away becomes a rejection | "limit" test |
-| Audit tampering | Hash chain detects edits to stored entries | "audit log chain" |
-| SSRF through manifest or JWKS fetch | HTTPS only, no credentials in URL, blocks localhost, private, link-local, integer/hex and IPv6 literal hosts, single-label hosts, `.internal`, `.local`; no redirects; size and time limits | "SSRF guard", "fetchManifest" |
-| Malicious manifest content | Strict schema (id pattern, capability names, no private key material), 20 KB limit on pasted JSON | "manifest schema" |
-| XSS through manifest text | Rendered with `textContent`; page CSP forbids inline script except a hashed import map | e2e hostile manifest check; CSP no-violation check |
-| CSRF | No cookie-authenticated endpoints exist. Consent actions are click handlers on the same page | no test applies |
-| Prompt injection via agent output or manifest text | Policy is plain code with no model in the decision path; the assistant has no approve or revoke tool | by design; denial tests show the engine ignores request text |
+| Forged credential | EdDSA signature checked against the issuer JWKS | security.test.js "forged credential"; protocol.test.js (wrong key) |
+| Request signed by a different key than the credential is bound to | Credential carries `cnf.jwk`; request must verify under it | protocol.test.js "wrong key"; scenario 2 |
+| Expired credential or request | `exp` and `nbf` checked by jose, 30 s clock tolerance, request lifetime capped at 120 s | protocol.test.js "expired"; scenario 3 |
+| Wrong recipient | `aud` must equal the service origin | protocol.test.js (travel credential to documents); scenario 4 |
+| Replay | One-time `jti` stored in D1 with a unique key; second use returns 409 | protocol.test.js; scenario 6 |
+| Request tampering | Signed method, URL and body hash; body must match the signed capability and scope | protocol.test.js "body tamper" |
+| Scope or capability escalation | Must be in both the credential and the service catalog; deny by default | scenario 5; protocol.test.js |
+| Sensitive scope without a human | Service requires an `appr` claim, which the issuer adds only after the owner approves | scenarios 7 to 9; protocol.test.js |
+| Agent approves itself | Decision endpoint requires an owner signature | protocol.test.js "agent cannot self-approve" |
+| Stolen or replayed owner request | Owner proof is signed per request, bound to method, URL and body, expires in 60 s and is single use | protocol.test.js "owner proof cannot be replayed or moved" |
+| Revoked credential | Service asks the issuer on every request, with no cache. If the issuer is unreachable the request is denied | scenarios 10 and 11; protocol.test.js "fails closed" |
+| Approval widened after the fact | Owner can only narrow scopes; claim requires the agent's own key | protocol.test.js |
+| Algorithm confusion | Only EdDSA and typed JWS accepted | security.test.js "alg=none and HS256" |
+| Prompt injection in a document | Service text is data. A scripted naive agent obeys the injected line and is still denied | scenario 13; protocol.test.js |
+| Cross-site calls to the services | CORS allows only the AgentPassport origin; the signature does not rely on cookies | protocol.test.js "CORS" |
+| Audit tampering | Per-source hash chain. An edited exported copy fails verification | protocol.test.js; e2e "edited copy detected" |
+| SSRF through manifest or JWKS fetch (SDK) | HTTPS only, no private or local hosts, no redirects, size and time limits | security.test.js "SSRF guard" |
+| XSS through manifest or agent text | DOM built with `textContent`; CSP forbids inline script | e2e hostile manifest check |
+| Issuer private key leak | Held as an encrypted Cloudflare secret; only the public JWK is committed or served; the key-generation script writes the private key to a 0600 file and never prints it | protocol.test.js "private key never served" |
 
 ## Known gaps and limits
-- DNS rebinding and redirects to private IPs cannot be fully checked from a browser. The SSRF guard checks the URL as written and refuses redirects. A server-side fetcher would need resolved-IP checks.
-- Replay cache, revocations and audit are in tab memory only. A reload resets them. There is no multi-device state.
-- The audit chain is tamper-evident for local entries only. Someone who can rewrite the whole log and recompute hashes is not detected.
-- Keys are generated in the tab with extractable private keys (needed for the demo). A production design would use non-extractable WebCrypto keys or a hardware-backed store.
-- The three agents and the gateway share one tab, so network-level attacks between them are not exercised.
-- GitHub Pages cannot send the sandbox-worker CSP header or CORS for public files. A host that supports `_headers` is needed for that.
-- The reference runtime stores the visitor's key in the browser, as the spec describes. Any script on the page can read it, so the page loads no third-party scripts.
+- Rate limiting is per isolate and best effort. It slows one client on one isolate and is not a guarantee. Cloudflare free-tier limits also apply, and past them the Functions and D1 return errors until the daily reset.
+- The audit chain is tamper-evident, not tamper-proof. Whoever controls the database can rewrite rows and recompute hashes before anyone exports them.
+- The owner session is trust-on-first-use. Anyone can create a session id. A session only authorizes actions for credentials it issued.
+- Demo agents run in your tab. A browser extension with page access could use their keys while the page is open.
+- Owner and agent keys are non-extractable and stay in IndexedDB until the site data is cleared. There is no key backup or recovery.
+- Scenario 3 tests an expired request. Credential expiry is covered by the unit test, because the shortest credential lifetime is 5 s plus 30 s tolerance.
+- Scenarios 8 and 9 use a scripted owner decision with the playground's own owner key. Real human approval is the Approvals section.
+- DNS rebinding cannot be checked from a browser. The SDK's SSRF guard checks the URL as written.
 - Not independently audited. No penetration test was run.
