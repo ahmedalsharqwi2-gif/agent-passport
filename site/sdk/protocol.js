@@ -72,6 +72,7 @@ export async function verifyHttpRequest(token, deps) {
     ({ payload: credClaims } = await jwtVerify(req.claims.cred, await importJWK(jwk, ALG), { algorithms: [ALG], issuer: deps.issuerUrl, audience: deps.audience, currentDate: date, clockTolerance: CLOCK_TOLERANCE_S, typ: TYP_CREDENTIAL }));
   } catch (e) {
     const code = e.code || "ERR";
+    if (String(code).startsWith("JWKS")) return fail("credential issuer key", `trusted issuer keys unavailable, failing closed (${code}${e.message ? ": " + e.message : ""})`, 503);
     const reason = { ERR_JWT_EXPIRED: "credential expired", ERR_JWT_CLAIM_VALIDATION_FAILED: `credential claim check failed (${e.claim || "claim"}: ${e.reason || "invalid"})`, ERR_JWS_SIGNATURE_VERIFICATION_FAILED: "credential signature invalid" }[code] || `credential rejected (${code})`;
     return fail("credential signature, issuer, audience, expiry", reason);
   }

@@ -11,8 +11,10 @@ export function createService({ id, name, catalog, resources, issuerUrl, allowed
   async function getIssuerJwks(now) {
     const url = `${issuerUrl}/api/jwks`;
     if (jwksCache.value && jwksCache.url === url && now - jwksCache.at < 300000) return jwksCache.value;
-    const r = await fetchImpl(url, { redirect: "error", headers: { accept: "application/json" } });
-    if (!r.ok) throw new Error("issuer JWKS unavailable");
+    let r;
+    try { r = await fetchImpl(url, { headers: { accept: "application/json" } }); }
+    catch (e) { const err = new Error("issuer JWKS fetch failed: " + String(e && e.message || e).slice(0, 80)); err.code = "JWKS_FETCH"; throw err; }
+    if (!r.ok) { const err = new Error("issuer JWKS unavailable"); err.code = "JWKS_HTTP_" + r.status; throw err; }
     const v = await r.json();
     if (!Array.isArray(v.keys)) throw new Error("bad JWKS");
     Object.assign(jwksCache, { at: now, value: v, url });
@@ -21,7 +23,7 @@ export function createService({ id, name, catalog, resources, issuerUrl, allowed
   // Revocation is checked live on every request (no cache), so a revoke takes effect on the next call.
   async function isRevoked(jti) {
     try {
-      const r = await fetchImpl(`${issuerUrl}/api/status?jti=${encodeURIComponent(jti)}`, { redirect: "error" });
+      const r = await fetchImpl(`${issuerUrl}/api/status?jti=${encodeURIComponent(jti)}`);
       if (!r.ok) return "unavailable";
       const v = await r.json();
       return !!v.revoked;
