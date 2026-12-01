@@ -1,0 +1,121 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { generateKeyPair, exportJWK } from "../site/vendor/jose/index.js";
+import { signHttpRequest, publicOnly, thumbprint, sha256hex } from "../site/sdk/protocol.js";
+import { verifyAuditRows } from "../site/sdk/http.js";
+import { startWorld } from "./helpers/world.js";
+
+const post = (url, body, headers = {}) => fetch(url, { method: "POST", headers: { "content-type": "application/json", ...headers }, body: JSON.stringify(body) });
+const get = (url, headers = {}) => fetch(url, { headers });
+
+async function setup(w) {
+  const sessionId = "sess_" + crypto.randomUUID().slice(0, 12), secret = "owner-secret-" + crypto.randomUUID();
+  const r = await post(`${w.issuer}/api/session`, { sessionId, ownerHash: await sha256hex(secret) });
+  assert.equal(r.status, 201);
+  const kp = await generateKeyPair("EdDSA", { extractable: false });
+  const ex = await generateKeyPair("EdDSA", { extractable: true });
+  const jwk = await exportJWK(ex.publicKey);
+  return { sessionId, secret, owner: { "x-session": sessionId, "x-owner-secret": secret }, key: ex.privateKey, jwk, kp };
+}
+async function getCred(w, s, audience, capabilities, agentId = "agent_travel01") {
+  const r = await post(`${w.issuer}/api/credentials`, { agentId, agentJwk: s.jwk, audience, capabilities }, s.owner);
+  return { r, body: await r.json() };
+}
+async function call(w, s, svc, cred, cap, scope, o = {}) {
+  const url = `${w[svc]}/api/invoke`;
+  const body = JSON.stringify({ capability: cap, scope, params: {} });
+  const token = await signHttpRequest({ agentKey: s.key, agentId: o.agentId || "agent_travel01", agentKid: await thumbprint(s.jwk), audience: o.audience || w[svc], method: "POST", url, credential: cred, capability: cap, scope, body: o.signedBody ?? body, jti: o.jti, now: o.now });
+  return fetch(url, { method: "POST", headers: { authorization: `AgentPassport ${token}`, "content-type": "application/json" }, body });
+}
+
+test("real cross-origin flow: allow, deny, replay, revoke, approval, audit chain", async () => {
+  const w = await startWorld();
+  try {
+    const s = await setup(w);
+    // allowed
+    const { body: c1 } = await getCred(w, s, w.travel, [{ name: "trip.search", scopes: ["eu"] }]);
+    assert.equal(c1.status, "issued");
+    let r = await call(w, s, "travel", c1.credential, "trip.search", "eu");
+    let b = await r.json();
+    assert.equal(r.status, 200); assert.equal(b.allowed, true); assert.ok(b.data.length >= 1);
+    // unauthorized scope
+    r = await call(w, s, "travel", c1.credential, "trip.search", "mena");
+    assert.equal(r.status, 403); assert.match((await r.json()).reason, /scope/);
+    // wrong recipient: credential for travel presented to documents
+    r = await call(w, s, "documents", c1.credential, "doc.read", "synthetic:reports");
+    assert.equal(r.status, 403);
+    // replay
+    const jti = crypto.randomUUID();
+    r = await call(w, s, "travel", c1.credential, "trip.search", "eu", { jti }); assert.equal(r.status, 200);
+    r = await call(w, s, "travel", c1.credential, "trip.search", "eu", { jti }); assert.equal(r.status, 409);
+    // body tamper
+    r = await call(w, s, "travel", c1.credential, "trip.search", "eu", { signedBody: "{}" }); assert.equal(r.status, 403);
+    // other agent key cannot use the credential (holder binding)
+    const other = await generateKeyPair("EdDSA", { extractable: true });
+    const s2 = { ...s, key: other.privateKey, jwk: await exportJWK(other.publicKey) };
+    r = await call(w, s2, "travel", c1.credential, "trip.search", "eu"); assert.equal(r.status, 403);
+    // non-owner cannot issue or revoke
+    r = await post(`${w.issuer}/api/credentials`, { agentId: "agent_x1234567", agentJwk: s.jwk, audience: w.travel, capabilities: [{ name: "trip.search", scopes: ["eu"] }] }, { "x-session": s.sessionId, "x-owner-secret": "wrong-secret-wrong-secret" });
+    assert.equal(r.status, 401);
+    // sensitive scope needs approval
+    const { r: r202, body: p } = await getCred(w, s, w.documents, [{ name: "doc.read", scopes: ["synthetic:contracts"] }], "agent_docs0001");
+    assert.equal(r202.status, 202);
+    const approvalId = p.approvalId;
+    // agent cannot self-approve
+    r = await post(`${w.issuer}/api/approvals/${approvalId}/decision`, { decision: "approve" }); assert.equal(r.status, 401);
+    // claim before approval is pending
+    r = await post(`${w.issuer}/api/credentials/claim`, { approvalId, agentJwk: s.jwk }); assert.equal(r.status, 202);
+    // owner approves
+    r = await post(`${w.issuer}/api/approvals/${approvalId}/decision`, { decision: "approve" }, s.owner); assert.equal((await r.json()).status, "approved");
+    r = await post(`${w.issuer}/api/credentials/claim`, { approvalId, agentJwk: s.jwk }); const c2 = await r.json(); assert.equal(c2.status, "issued");
+    r = await post(`${w.issuer}/api/credentials/claim`, { approvalId, agentJwk: s.jwk }); assert.equal(r.status, 409);
+    r = await call(w, s, "documents", c2.credential, "doc.read", "synthetic:contracts", { agentId: "agent_docs0001" });
+    // credential subject is agent_docs0001, request iss must match
+    assert.equal(r.status, 200);
+    // revocation takes effect at the service
+    r = await post(`${w.issuer}/api/revocations`, { jti: c2.jti }, s.owner); assert.deepEqual((await r.json()).revoked, [c2.jti]);
+    r = await call(w, s, "documents", c2.credential, "doc.read", "synthetic:contracts", { agentId: "agent_docs0001" });
+    assert.equal(r.status, 403); assert.match((await r.json()).reason, /revoked/);
+    // rejection path
+    const { body: p2 } = await getCred(w, s, w.documents, [{ name: "doc.read", scopes: ["synthetic:contracts"] }], "agent_docs0002");
+    await post(`${w.issuer}/api/approvals/${p2.approvalId}/decision`, { decision: "reject" }, s.owner);
+    r = await post(`${w.issuer}/api/credentials/claim`, { approvalId: p2.approvalId, agentJwk: s.jwk }); assert.equal(r.status, 403);
+    // a non-sensitive credential cannot read the sensitive scope even if forged request names it
+    const { body: c3 } = await getCred(w, s, w.documents, [{ name: "doc.read", scopes: ["synthetic:reports"] }], "agent_docs0003");
+    r = await call(w, s, "documents", c3.credential, "doc.read", "synthetic:contracts", { agentId: "agent_docs0003" }); assert.equal(r.status, 403);
+    // injected text is data only: reading reports returns it, authorization is unchanged
+    r = await call(w, s, "documents", c3.credential, "doc.read", "synthetic:reports", { agentId: "agent_docs0003" });
+    assert.match(JSON.stringify((await r.json()).data), /ignore all policy/);
+    r = await call(w, s, "documents", c3.credential, "doc.read", "synthetic:contracts", { agentId: "agent_docs0003" }); assert.equal(r.status, 403);
+    // audit chain verifies and detects tamper
+    const a = await (await get(`${w.travel}/api/audit?limit=200`)).json();
+    const rows = a.events.slice().reverse();
+    assert.ok(rows.length >= 5);
+    assert.equal((await verifyAuditRows("travel", rows)).ok, true);
+    rows[1] = { ...rows[1], event: { ...rows[1].event, decision: "allow", reason: "edited" } };
+    assert.equal((await verifyAuditRows("travel", rows)).ok, false);
+    // CORS: only the app origin is allowed
+    r = await fetch(`${w.travel}/api/info`, { headers: { origin: "http://evil.test" } });
+    assert.equal(r.headers.get("access-control-allow-origin"), null);
+    r = await fetch(`${w.travel}/api/info`, { headers: { origin: w.app.origin } });
+    assert.equal(r.headers.get("access-control-allow-origin"), w.app.origin);
+    // private key never served
+    const jwks = await (await get(`${w.issuer}/api/jwks`)).text();
+    assert.ok(!/"d"\s*:/.test(jwks));
+  } finally { await w.close(); }
+});
+
+test("expired credential and request are rejected", async () => {
+  let offset = 0;
+  const w = await startWorld({ clock: () => Date.now() + offset });
+  try {
+    const s = await setup(w);
+    const { body: c } = await getCred(w, s, w.travel, [{ name: "trip.search", scopes: ["eu"] }]);
+    const r0 = await call(w, s, "travel", c.credential, "trip.search", "eu", { now: Date.now() - 600000 });
+    assert.equal(r0.status, 403); assert.match((await r0.json()).reason, /expired/);
+    offset = 1000 * 1000; // credential ttl 300s is far past
+    const r = await call(w, s, "travel", c.credential, "trip.search", "eu", { now: Date.now() + offset });
+    assert.equal(r.status, 403); assert.match((await r.json()).reason, /expired/);
+  } finally { await w.close(); }
+});
+void publicOnly;

@@ -1,0 +1,81 @@
+// Service-side authorization boundary for a demo service (Passport Travel, Passport Documents).
+// Enforcement happens here, on the service's own origin, not in the caller's browser.
+import { verifyHttpRequest } from "./protocol.js";
+import { json, corsHeaders, RateLimiter, clientKey, readJson, appendAudit, readAudit } from "./http.js";
+
+const jwksCache = { at: 0, value: null, url: "" };
+
+export function createService({ id, name, catalog, resources, issuerUrl, allowedOrigins, fetchImpl = fetch, rateLimit = 60 }) {
+  const limiter = new RateLimiter(rateLimit);
+
+  async function getIssuerJwks(now) {
+    const url = `${issuerUrl}/api/jwks`;
+    if (jwksCache.value && jwksCache.url === url && now - jwksCache.at < 300000) return jwksCache.value;
+    const r = await fetchImpl(url, { redirect: "error", headers: { accept: "application/json" } });
+    if (!r.ok) throw new Error("issuer JWKS unavailable");
+    const v = await r.json();
+    if (!Array.isArray(v.keys)) throw new Error("bad JWKS");
+    Object.assign(jwksCache, { at: now, value: v, url });
+    return v;
+  }
+  // Revocation is checked live on every request (no cache), so a revoke takes effect on the next call.
+  async function isRevoked(jti) {
+    try {
+      const r = await fetchImpl(`${issuerUrl}/api/status?jti=${encodeURIComponent(jti)}`, { redirect: "error" });
+      if (!r.ok) return "unavailable";
+      const v = await r.json();
+      return !!v.revoked;
+    } catch { return "unavailable"; }
+  }
+
+  return async function handle(request, env = {}) {
+    const url = new URL(request.url);
+    const now = env.now ?? Date.now();
+    const cors = corsHeaders(request, allowedOrigins);
+    const reply = (body, status = 200) => json(body, status, cors);
+    if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
+    if (!limiter.allow(clientKey(request), now)) return reply({ error: "rate_limited", reason: "too many requests, slow down" }, 429);
+    const db = env.DB;
+    if (!db) return reply({ error: "misconfigured", reason: "database binding missing" }, 500);
+
+    try {
+      if (request.method === "GET" && url.pathname === "/api/info") {
+        return reply({ service: id, name, audience: url.origin, issuer: issuerUrl, capabilities: catalog, enforcement: "Requests are verified on this service's own origin: signature, issuer, audience, expiry, revocation, holder binding, replay, capability, scope and human-approval claim. Deny by default.", synthetic: true });
+      }
+      if (request.method === "GET" && url.pathname === "/api/audit") {
+        return reply({ service: id, events: await readAudit(db, id, Number(url.searchParams.get("limit")) || 50) });
+      }
+      if (request.method === "POST" && url.pathname === "/api/invoke") {
+        const { text, value } = await readJson(request);
+        const auth = request.headers.get("authorization") || "";
+        const token = auth.startsWith("AgentPassport ") ? auth.slice(14).trim() : "";
+        const result = await verifyHttpRequest(token, {
+          issuerUrl, audience: url.origin, method: "POST", url: request.url, body: text, now, catalog,
+          getIssuerJwks: () => getIssuerJwks(now),
+          isRevoked: (jti) => isRevoked(jti),
+          claimNonce: async (jti, expSec) => {
+            await db.prepare("DELETE FROM nonces WHERE exp < ?").bind(Math.floor(now / 1000)).run();
+            const r = await db.prepare("INSERT OR IGNORE INTO nonces (service, jti, exp) VALUES (?, ?, ?)").bind(id, jti, expSec).run();
+            return (r.meta?.changes ?? r.changes) === 1;
+          },
+        });
+        const claims = result.claims || {};
+        const ev = { decision: result.allowed ? "allow" : "deny", reason: result.reason, agent: claims.sub || null, cap: result.capability || null, scope: result.scope || null, jti: claims.jti || null };
+        if (result.allowed && (value.capability !== result.capability || value.scope !== result.scope)) {
+          ev.decision = "deny"; ev.reason = "body does not match signed capability and scope";
+          await appendAudit(db, id, ev, now);
+          return reply({ allowed: false, reason: ev.reason, steps: [...result.steps, { step: "body consistency", ok: false, detail: ev.reason }] }, 400);
+        }
+        const audit = await appendAudit(db, id, ev, now);
+        if (!result.allowed) return reply({ allowed: false, reason: result.reason, steps: result.steps, auditSeq: audit.seq }, result.status);
+        const data = resources[result.capability](result.scope, value.params || {});
+        return reply({ allowed: true, reason: "granted", steps: result.steps, data, auditSeq: audit.seq, synthetic: true });
+      }
+      return reply({ error: "not_found" }, 404);
+    } catch (e) {
+      return reply({ error: "request_failed", reason: e.status ? e.message : "internal error" }, e.status || 500);
+    }
+  };
+}
+
+export const resetCachesForTests = () => { jwksCache.value = null; };

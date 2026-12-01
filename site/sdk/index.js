@@ -1,14 +1,15 @@
 // AgentPassport SDK. Crypto is done only by the maintained `jose` library (Ed25519 / JWS / JWK)
 // and WebCrypto SHA-256 for the audit chain. No hand-rolled primitives.
-import { generateKeyPair, exportJWK, importJWK, SignJWT, jwtVerify, calculateJwkThumbprint, decodeProtectedHeader, decodeJwt } from 'jose';
+import { generateKeyPair, exportJWK, importJWK, SignJWT, jwtVerify, calculateJwkThumbprint, decodeProtectedHeader, decodeJwt } from "../vendor/jose/index.js";
 
 const ALG = 'EdDSA';
 const CRV = { crv: 'Ed25519' };
 const b2h = (buf) => [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
 const uid = () => globalThis.crypto.randomUUID();
 
-export async function generateAgentKeys() {
-  const { publicKey, privateKey } = await generateKeyPair(ALG, CRV, { extractable: true });
+// Private keys are non-extractable by default. Pass { extractable: true } only in tests.
+export async function generateAgentKeys({ extractable = false } = {}) {
+  const { publicKey, privateKey } = await generateKeyPair(ALG, { ...CRV, extractable });
   const publicJwk = await exportJWK(publicKey);
   publicJwk.kid = await calculateJwkThumbprint(publicJwk);
   publicJwk.alg = ALG; publicJwk.use = 'sig';

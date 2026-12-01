@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { SignJWT, exportJWK, generateKeyPair } from 'jose';
+import { SignJWT, exportJWK, generateKeyPair } from '../site/vendor/jose/index.js';
 import { generateAgentKeys, Registry, Authorizer, issueCredential, signRequest, assertSafeUrl, fetchManifest, escapeHtml, validateManifest } from '../site/sdk/index.js';
 
 async function world(opts = {}) {
@@ -50,7 +50,7 @@ test('rejects an expired credential', async () => {
 test('rejects a revoked credential', async () => {
   const w = await world();
   const c = await w.cred(w.docs, [{ name: 'doc.read', scopes: ['synthetic'] }]);
-  const { jti } = (await import('jose')).decodeJwt(c);
+  const { jti } = (await import('../site/vendor/jose/index.js')).decodeJwt(c);
   await w.authz.revoke(jti, 'test');
   const r = await w.authz.authorize(await w.req(w.docs, c, 'doc.read', 'synthetic'));
   assert.equal(r.allowed, false); assert.equal(r.reason, 'credential revoked');
@@ -99,7 +99,7 @@ test('human consent: approve allows, reject denies, revoke after approval denies
   await w.authz.approve(r1.consentId);
   const r2 = await w.authz.authorize(await w.req(w.docs, c, 'doc.read', 'synthetic'));
   assert.equal(r2.allowed, true);
-  await w.authz.revoke((await import('jose')).decodeJwt(c).jti, 'user revoked');
+  await w.authz.revoke((await import('../site/vendor/jose/index.js')).decodeJwt(c).jti, 'user revoked');
   const r3 = await w.authz.authorize(await w.req(w.docs, c, 'doc.read', 'synthetic'));
   assert.equal(r3.allowed, false);
   const r4 = await w.authz.authorize(await w.req(w.docs, await w.cred(w.docs, [{ name: 'doc.read', scopes: ['synthetic'] }]), 'doc.read', 'synthetic'));
@@ -125,7 +125,7 @@ test('fetchManifest refuses oversize bodies and invalid manifests', async () => 
   await assert.rejects(fetchManifest('https://example.com/a.json', { fetchImpl: bad }), /invalid manifest/);
 });
 test('manifest schema rejects private keys and malformed capability names', async () => {
-  const k = await generateAgentKeys();
+  const k = await generateAgentKeys({ extractable: true });
   const priv = await exportJWK(k.privateKey);
   assert.throws(() => validateManifest({ id: 'agent-x', name: 'x', publicKey: priv, capabilities: [] }), /publicKey/);
   assert.throws(() => validateManifest({ id: 'agent-x', name: 'x', publicKey: k.publicJwk, capabilities: [{ name: 'DROP TABLE', scopes: [] }] }), /capability name/);

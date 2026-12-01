@@ -3,7 +3,7 @@
 // in this browser tab; they run in the same page as the gateway (a same-origin simulation,
 // not three separate hosts).
 import { generateAgentKeys, Registry, Authorizer, issueCredential, signRequest } from "./sdk/index.js";
-import { decodeJwt } from "jose";
+import { decodeJwt } from "./vendor/jose/index.js";
 
 export const GATEWAY = "passport-gateway";
 

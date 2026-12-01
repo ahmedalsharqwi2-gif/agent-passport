@@ -1,0 +1,170 @@
+// AgentPassport issuer API: sessions, credential issuance, human approvals, revocation, status, audit.
+// The signing key is a Cloudflare secret (ISSUER_PRIVATE_JWK). Only the public JWK is ever served.
+import { importJWK } from "../vendor/jose/index.js";
+import { issueBoundCredential, publicOnly, thumbprint, sha256hex, ALG } from "./protocol.js";
+import { ALL_CAPABILITIES, MAX_TTL_SECONDS } from "./catalog.js";
+import { json, corsHeaders, RateLimiter, clientKey, readJson, appendAudit, readAudit } from "./http.js";
+
+const ID = /^[A-Za-z0-9_-]{8,64}$/;
+
+export function createIssuer({ issuerUrl, allowedOrigins = [], allowedAudiences, rateLimit = 120 }) {
+  const limiter = new RateLimiter(rateLimit);
+  let keyCache = null;
+
+  async function signer(env) {
+    if (keyCache) return keyCache;
+    const jwk = JSON.parse(env.ISSUER_PRIVATE_JWK);
+    const pub = publicOnly(jwk);
+    const kid = await thumbprint(pub);
+    keyCache = { key: await importJWK(jwk, ALG), kid, jwks: { keys: [{ ...pub, kid, alg: ALG, use: "sig" }] } };
+    return keyCache;
+  }
+
+  async function owner(request, db) {
+    const sid = request.headers.get("x-session") || "", secret = request.headers.get("x-owner-secret") || "";
+    if (!ID.test(sid) || secret.length < 16 || secret.length > 128) return null;
+    const row = await db.prepare("SELECT owner_hash FROM sessions WHERE id = ?").bind(sid).first();
+    if (!row || row.owner_hash !== await sha256hex(secret)) return null;
+    return sid;
+  }
+
+  function validateCaps(caps) {
+    if (!Array.isArray(caps) || caps.length < 1 || caps.length > 5) return "capabilities must be a list of 1 to 5";
+    for (const c of caps) {
+      const def = ALL_CAPABILITIES[c?.name];
+      if (!def) return `unknown capability ${String(c?.name).slice(0, 40)}`;
+      if (!Array.isArray(c.scopes) || c.scopes.length < 1 || c.scopes.some((s) => !def.scopes.includes(s))) return `scope not offered for ${c.name}`;
+    }
+    return null;
+  }
+  const sensitive = (caps) => caps.some((c) => ALL_CAPABILITIES[c.name].sensitive.some((s) => c.scopes.includes(s)));
+  const validAgentJwk = (j) => j && j.kty === "OKP" && j.crv === "Ed25519" && typeof j.x === "string" && j.x.length === 43 && j.d === undefined;
+
+  async function issue(env, db, { session, agentJwk, audience, caps, ttl, approval, subject, now }) {
+    const s = await signer(env);
+    const cred = await issueBoundCredential({ issuer: issuerUrl, issuerKey: s.key, issuerKid: s.kid, subject, agentJwk, audience, capabilities: caps, ttlSeconds: ttl, approval, now });
+    const claims = JSON.parse(atob(cred.split(".")[1].replace(/-/g, "+").replace(/_/g, "/")));
+    await db.prepare("INSERT INTO credentials (jti, session, sub, aud, caps, exp, created) VALUES (?, ?, ?, ?, ?, ?, ?)").bind(claims.jti, session, subject, audience, JSON.stringify(caps), claims.exp, new Date(now).toISOString()).run();
+    await appendAudit(db, "issuer", { decision: "issue", agent: subject, aud: audience, jti: claims.jti, caps, approved: !!approval }, now);
+    return { credential: cred, jti: claims.jti, exp: claims.exp };
+  }
+
+  return async function handle(request, env = {}) {
+    const url = new URL(request.url), now = env.now ?? Date.now();
+    const cors = corsHeaders(request, allowedOrigins);
+    const reply = (b, st = 200) => json(b, st, cors);
+    if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
+    if (!limiter.allow(clientKey(request), now)) return reply({ error: "rate_limited" }, 429);
+    const db = env.DB;
+    if (!db || !env.ISSUER_PRIVATE_JWK) return reply({ error: "misconfigured", reason: "issuer is not configured" }, 500);
+    const p = url.pathname, m = request.method;
+    try {
+      if (m === "GET" && p === "/api/jwks") return reply((await signer(env)).jwks);
+      if (m === "GET" && p === "/api/status") {
+        const jti = url.searchParams.get("jti") || "";
+        if (!ID.test(jti) && !/^[0-9a-f-]{36}$/.test(jti)) return reply({ error: "bad_jti" }, 400);
+        const r = await db.prepare("SELECT 1 AS x FROM revocations WHERE jti = ?").bind(jti).first();
+        return reply({ jti, revoked: !!r });
+      }
+      if (m === "GET" && p === "/api/audit") return reply({ service: "issuer", events: await readAudit(db, "issuer", Number(url.searchParams.get("limit")) || 50) });
+
+      if (m === "POST" && p === "/api/session") {
+        const { value } = await readJson(request);
+        if (!ID.test(value.sessionId || "") || !/^[0-9a-f]{64}$/.test(value.ownerHash || "")) return reply({ error: "bad_request" }, 400);
+        const r = await db.prepare("INSERT OR IGNORE INTO sessions (id, owner_hash, created) VALUES (?, ?, ?)").bind(value.sessionId, value.ownerHash, new Date(now).toISOString()).run();
+        const created = (r.meta?.changes ?? r.changes) === 1;
+        if (created) await appendAudit(db, "issuer", { decision: "session", session: value.sessionId.slice(0, 8) }, now);
+        return reply({ ok: true, created }, created ? 201 : 200);
+      }
+
+      if (m === "POST" && p === "/api/credentials") {
+        const { value } = await readJson(request);
+        const sid = await owner(request, db);
+        if (!sid) return reply({ error: "unauthorized", reason: "unknown session or owner secret" }, 401);
+        if (!validAgentJwk(value.agentJwk)) return reply({ error: "bad_request", reason: "agentJwk must be a public Ed25519 JWK" }, 400);
+        if (!ID.test(value.agentId || "")) return reply({ error: "bad_request", reason: "agentId" }, 400);
+        if (!allowedAudiences().includes(value.audience)) return reply({ error: "bad_audience", reason: "audience is not a registered service" }, 400);
+        const bad = validateCaps(value.capabilities);
+        if (bad) return reply({ error: "bad_capabilities", reason: bad }, 400);
+        const ttl = Math.min(Math.max(Number(value.ttlSeconds) || 300, 5), MAX_TTL_SECONDS);
+        const agentJwk = publicOnly(value.agentJwk);
+        if (sensitive(value.capabilities)) {
+          const id = crypto.randomUUID();
+          await db.prepare("INSERT INTO approvals (id, session, agent_id, agent_thumb, audience, caps, ttl, status, created) VALUES (?, ?, ?, ?, ?, ?, ?, 'pending', ?)").bind(id, sid, value.agentId, await thumbprint(agentJwk), value.audience, JSON.stringify(value.capabilities), ttl, new Date(now).toISOString()).run();
+          await appendAudit(db, "issuer", { decision: "approval_requested", agent: value.agentId, aud: value.audience, caps: value.capabilities, approvalId: id }, now);
+          return reply({ status: "pending_approval", approvalId: id }, 202);
+        }
+        return reply({ status: "issued", ...(await issue(env, db, { session: sid, agentJwk, audience: value.audience, caps: value.capabilities, ttl, subject: value.agentId, now })) }, 201);
+      }
+
+      if (m === "GET" && p === "/api/credentials") {
+        const sid = await owner(request, db);
+        if (!sid) return reply({ error: "unauthorized" }, 401);
+        const { results } = await db.prepare("SELECT c.jti, c.sub, c.aud, c.caps, c.exp, (r.jti IS NOT NULL) AS revoked FROM credentials c LEFT JOIN revocations r ON r.jti = c.jti WHERE c.session = ? ORDER BY c.created DESC LIMIT 100").bind(sid).all();
+        return reply({ credentials: results.map((r) => ({ ...r, caps: JSON.parse(r.caps), revoked: !!r.revoked })) });
+      }
+
+      if (m === "GET" && p === "/api/approvals") {
+        const sid = await owner(request, db);
+        if (!sid) return reply({ error: "unauthorized" }, 401);
+        const { results } = await db.prepare("SELECT id, agent_id, audience, caps, status, created FROM approvals WHERE session = ? ORDER BY created DESC LIMIT 50").bind(sid).all();
+        return reply({ approvals: results.map((r) => ({ ...r, caps: JSON.parse(r.caps) })) });
+      }
+      let mm;
+      if (m === "GET" && (mm = p.match(/^\/api\/approvals\/([0-9a-f-]{36})$/))) {
+        const r = await db.prepare("SELECT status FROM approvals WHERE id = ?").bind(mm[1]).first();
+        return r ? reply({ id: mm[1], status: r.status }) : reply({ error: "not_found" }, 404);
+      }
+      if (m === "POST" && (mm = p.match(/^\/api\/approvals\/([0-9a-f-]{36})\/decision$/))) {
+        const sid = await owner(request, db);
+        if (!sid) return reply({ error: "unauthorized", reason: "only the owner session can decide" }, 401);
+        const { value } = await readJson(request);
+        const row = await db.prepare("SELECT * FROM approvals WHERE id = ? AND session = ?").bind(mm[1], sid).first();
+        if (!row) return reply({ error: "not_found" }, 404);
+        if (row.status !== "pending") return reply({ error: "conflict", reason: `already ${row.status}` }, 409);
+        let caps = JSON.parse(row.caps), decision = value.decision;
+        if (!["approve", "reject"].includes(decision)) return reply({ error: "bad_request" }, 400);
+        if (decision === "approve" && Array.isArray(value.limitScopes)) {
+          // limits can only narrow
+          caps = caps.map((c) => ({ name: c.name, scopes: c.scopes.filter((s) => value.limitScopes.includes(`${c.name}:${s}`)) })).filter((c) => c.scopes.length);
+          if (!caps.length) decision = "reject";
+        }
+        const status = decision === "approve" ? "approved" : "rejected";
+        await db.prepare("UPDATE approvals SET status = ?, caps = ?, decided = ? WHERE id = ?").bind(status, JSON.stringify(caps), new Date(now).toISOString(), row.id).run();
+        await appendAudit(db, "issuer", { decision: status === "approved" ? "human_approve" : "human_reject", approvalId: row.id, agent: row.agent_id, caps }, now);
+        return reply({ id: row.id, status, caps });
+      }
+      if (m === "POST" && p === "/api/credentials/claim") {
+        const { value } = await readJson(request);
+        const row = await db.prepare("SELECT * FROM approvals WHERE id = ?").bind(String(value.approvalId || "")).first();
+        if (!row) return reply({ error: "not_found" }, 404);
+        if (!validAgentJwk(value.agentJwk) || await thumbprint(publicOnly(value.agentJwk)) !== row.agent_thumb) return reply({ error: "forbidden", reason: "key does not match the approved agent" }, 403);
+        if (row.status === "pending") return reply({ status: "pending_approval" }, 202);
+        if (row.status === "rejected") return reply({ status: "rejected", reason: "the human rejected this request" }, 403);
+        if (row.status !== "approved") return reply({ error: "conflict", reason: `already ${row.status}` }, 409);
+        const upd = await db.prepare("UPDATE approvals SET status = 'claimed' WHERE id = ? AND status = 'approved'").bind(row.id).run();
+        if ((upd.meta?.changes ?? upd.changes) !== 1) return reply({ error: "conflict" }, 409);
+        const out = await issue(env, db, { session: row.session, agentJwk: publicOnly(value.agentJwk), audience: row.audience, caps: JSON.parse(row.caps), ttl: row.ttl, approval: { id: row.id, at: Math.floor(now / 1000) }, subject: row.agent_id, now });
+        return reply({ status: "issued", ...out }, 201);
+      }
+
+      if (m === "POST" && p === "/api/revocations") {
+        const sid = await owner(request, db);
+        if (!sid) return reply({ error: "unauthorized", reason: "only the owner session can revoke" }, 401);
+        const { value } = await readJson(request);
+        let rows;
+        if (value.jti) rows = (await db.prepare("SELECT jti, sub FROM credentials WHERE jti = ? AND session = ?").bind(String(value.jti), sid).all()).results;
+        else if (value.agentId) rows = (await db.prepare("SELECT jti, sub FROM credentials WHERE sub = ? AND session = ?").bind(String(value.agentId), sid).all()).results;
+        else return reply({ error: "bad_request" }, 400);
+        for (const r of rows) {
+          await db.prepare("INSERT OR IGNORE INTO revocations (jti, session, revoked_at) VALUES (?, ?, ?)").bind(r.jti, sid, new Date(now).toISOString()).run();
+          await appendAudit(db, "issuer", { decision: "revoke", agent: r.sub, jti: r.jti }, now);
+        }
+        return reply({ revoked: rows.map((r) => r.jti) });
+      }
+      return reply({ error: "not_found" }, 404);
+    } catch (e) {
+      return reply({ error: "request_failed", reason: e.status ? e.message : "internal error" }, e.status || 500);
+    }
+  };
+}
