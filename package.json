@@ -9,5 +9,8 @@
   },
   "dependencies": {
     "jose": "^5.10.0"
+  },
+  "devDependencies": {
+    "puppeteer-core": "^25.19.0"
   }
 }

@@ -152,7 +152,8 @@ export class Authorizer {
     if (!cap) return this.#deny('capability not granted', { agent: reqClaims.iss, cap: String(reqClaims.cap) });
     if (!Array.isArray(cap.scopes) || !cap.scopes.includes(reqClaims.scope)) return this.#deny('scope not granted', { agent: reqClaims.iss, cap: reqClaims.cap, scope: String(reqClaims.scope) });
 
-    if (this.requireConsent && !this.#consented(cred.jti, reqClaims.cap, reqClaims.scope)) {
+    const needConsent = typeof this.requireConsent === 'function' ? this.requireConsent(reqClaims.cap, reqClaims.scope) : this.requireConsent;
+    if (needConsent && !this.#consented(cred.jti, reqClaims.cap, reqClaims.scope)) {
       const consentId = uid();
       this.pending.set(consentId, { jti: cred.jti, agent: reqClaims.iss, cap: reqClaims.cap, scope: reqClaims.scope });
       await this.audit.append({ decision: 'pending_consent', agent: reqClaims.iss, cap: reqClaims.cap, scope: reqClaims.scope, consentId });

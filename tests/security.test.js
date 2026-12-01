@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { SignJWT, importJWK, exportJWK, generateKeyPair } from 'jose';
-import { generateAgentKeys, Registry, Authorizer, issueCredential, signRequest, assertSafeUrl, fetchManifest, escapeHtml, validateManifest } from '../sdk/index.js';
+import { generateAgentKeys, Registry, Authorizer, issueCredential, signRequest, assertSafeUrl, fetchManifest, escapeHtml, validateManifest } from '../site/sdk/index.js';
 
 async function world(opts = {}) {
   const registry = new Registry();
@@ -133,4 +133,20 @@ test('manifest schema rejects private keys and malformed capability names', asyn
 test('escapeHtml neutralizes markup and attribute breakouts (injection/XSS payloads in manifests)', () => {
   const out = escapeHtml('<img src=x onerror=alert(1)>"\'`&');
   assert.ok(!/[<>"'`]/.test(out.replace(/&(amp|lt|gt|quot|#39|#96);/g, '')));
+});
+
+test('human consent: "limit" below the requested scope rejects; limit including it approves', async () => {
+  const w = await world({ requireConsent: true });
+  const c = await w.cred(w.docs, [{ name: 'doc.read', scopes: ['synthetic'] }]);
+  const r1 = await w.authz.authorize(await w.req(w.docs, c, 'doc.read', 'synthetic'));
+  await w.authz.approve(r1.consentId, { limitScopes: [] });
+  assert.ok(w.authz.audit.entries.some((e) => e.event.decision === 'human_reject'));
+  const r2 = await w.authz.authorize(await w.req(w.docs, c, 'doc.read', 'synthetic'));
+  await w.authz.approve(r2.consentId, { limitScopes: ['synthetic'] });
+  assert.equal((await w.authz.authorize(await w.req(w.docs, c, 'doc.read', 'synthetic'))).allowed, true);
+});
+test('consent can be required per capability', async () => {
+  const w = await world({ requireConsent: (cap) => cap === 'doc.read' });
+  const c = await w.cred(w.travel, [{ name: 'trip.search', scopes: ['eu'] }]);
+  assert.equal((await w.authz.authorize(await w.req(w.travel, c, 'trip.search', 'eu'))).allowed, true);
 });

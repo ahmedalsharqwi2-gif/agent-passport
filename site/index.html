@@ -1,2 +1,80 @@
-<!doctype html><meta charset="utf-8"><title>AgentPassport</title>
-<h1>AgentPassport</h1><p>Skeleton. Landing, explorer, playground and approval dashboard are not built yet.</p>
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-qyJZpLQe/EWQ7MbRhlh6yo3eG4sOPRAbMx4oEKyng1k='; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https:; frame-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>AgentPassport: who may your AI agent talk to?</title>
+  <meta name="description" content="Open-source trust and authorization layer for AI agents. Scoped credentials, deny-by-default policy, human approval, revocation and audit, running entirely in your browser.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 16 16%27%3E%3Crect width=%2716%27 height=%2716%27 rx=%273%27 fill=%27%231d4ed8%27/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="assistant.css">
+  <script type="importmap">{"imports":{"jose":"./vendor/jose/index.js"}}</script>
+  <script type="module" src="script.js"></script>
+  <script type="module" src="site.js"></script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="hero">
+    <p class="eyebrow">Open source · runs in your browser · no server</p>
+    <h1>AgentPassport</h1>
+    <p class="lead">A passport and a border check for AI agents. Agents carry signed, scoped credentials. A deterministic policy engine says yes or no. You approve, limit or revoke. Every decision is logged.</p>
+    <nav aria-label="Sections"><a href="#explorer">Agent explorer</a> <a href="#playground">Playground</a> <a href="#approvals-section">Approvals</a> <a href="#audit">Audit log</a> <a href="#assistant">Ask the assistant</a></nav>
+  </header>
+  <main id="main">
+    <section aria-labelledby="how-h">
+      <h2 id="how-h">How it works</h2>
+      <ol class="steps">
+        <li><strong>Discover.</strong> Agents publish a manifest with a public key and the capabilities they declare.</li>
+        <li><strong>Credential.</strong> An issuer signs a short-lived Ed25519 credential (JWS) for one agent, one audience and named scopes.</li>
+        <li><strong>Request.</strong> The agent signs each request with its own key. Replays are rejected.</li>
+        <li><strong>Decide.</strong> Policy code, never a language model, checks signature, audience, expiry, revocation, capability and scope. Anything not granted is denied.</li>
+        <li><strong>Consent and audit.</strong> Sensitive capabilities wait for you. Every outcome goes in a hash-chained log.</li>
+      </ol>
+      <p class="note">Limits: this demo runs three agents and the gateway in one browser tab with synthetic data. State is not saved and nothing is enforced on a server.</p>
+    </section>
+
+    <section id="explorer" aria-labelledby="ex-h">
+      <h2 id="ex-h">Agent explorer</h2>
+      <div id="explorer-list" class="grid"></div>
+    </section>
+
+    <section id="playground" aria-labelledby="pg-h">
+      <h2 id="pg-h">Playground</h2>
+      <p>Each button makes an agent sign and send a real request to the gateway. Try them in order.</p>
+      <div id="play-buttons" class="row"></div>
+      <pre id="play-output" class="out" aria-live="polite" tabindex="0">Nothing run yet.</pre>
+    </section>
+
+    <section id="approvals-section" aria-labelledby="ap-h">
+      <h2 id="ap-h">Approvals</h2>
+      <div id="approvals" aria-live="polite"></div>
+      <h3>Revoke or re-issue</h3>
+      <div id="revoke-controls" class="row"></div>
+    </section>
+
+    <section id="audit" aria-labelledby="au-h">
+      <h2 id="au-h">Audit log</h2>
+      <div class="scroll"><table><thead><tr><th>#</th><th>Time (UTC)</th><th>Decision</th><th>Details</th></tr></thead><tbody id="audit-body"></tbody></table></div>
+    </section>
+
+    <section id="assistant" class="assistant" aria-labelledby="assistant-heading">
+      <h2 id="assistant-heading">Ask AgentPassport</h2>
+      <p>An optional assistant can list agents and make one request access. It cannot approve, issue or revoke anything, and the policy engine decides every request.</p>
+      <p class="assistant-note">Bring your own model key: your messages and this page's data go to the LLM provider you choose in the settings below. The site pays for no model calls.</p>
+      <p id="assistant-status" role="status">Connecting the assistant… If this message stays, the assistant could not load. The rest of the page still works.</p>
+      <div id="agent-app">
+        <div data-ns-slot="header"></div>
+        <div class="assistant-panels">
+          <div data-ns-slot="chat"></div>
+          <div data-ns-slot="agents"></div>
+        </div>
+        <div data-ns-slot="settings"></div>
+      </div>
+    </section>
+  </main>
+  <footer>
+    <p>Apache-2.0. Built for the Open Agentic Web Challenge. Source: <a href="https://github.com/ahmedalsharqwi2-gif/agent-passport">github.com/ahmedalsharqwi2-gif/agent-passport</a>. Crypto by the maintained <code>jose</code> library. Browser runtime from cognizant-ai-labs/agentic-web (Apache-2.0).</p>
+  </footer>
+</body>
+</html>
