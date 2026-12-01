@@ -1,0 +1,18 @@
+{
+  "protocol": "nsdeploy-link/v1",
+  "exports": [
+    {
+      "network": "travel",
+      "front_man": "travel_guide",
+      "aliases": [
+        "travel",
+        "travel_guide"
+      ],
+      "url": "travel"
+    }
+  ],
+  "imports": [],
+  "link_updates": {
+    "mode": "browser-local"
+  }
+}

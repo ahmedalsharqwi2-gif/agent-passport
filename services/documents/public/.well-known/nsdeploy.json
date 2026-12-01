@@ -1,0 +1,18 @@
+{
+  "protocol": "nsdeploy-link/v1",
+  "exports": [
+    {
+      "network": "documents",
+      "front_man": "documents_guide",
+      "aliases": [
+        "documents",
+        "documents_guide"
+      ],
+      "url": "documents"
+    }
+  ],
+  "imports": [],
+  "link_updates": {
+    "mode": "browser-local"
+  }
+}

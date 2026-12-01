@@ -8,7 +8,7 @@ export function corsHeaders(request, allowedOrigins) {
   const h = { vary: "Origin" };
   if (origin && allowedOrigins.includes(origin)) {
     h["access-control-allow-origin"] = origin;
-    h["access-control-allow-headers"] = "authorization, content-type, x-session, x-owner-secret";
+    h["access-control-allow-headers"] = "authorization, content-type, x-session, x-owner-proof";
     h["access-control-allow-methods"] = "GET, POST, OPTIONS";
     h["access-control-max-age"] = "600";
   }
@@ -30,7 +30,9 @@ export class RateLimiter {
 export const clientKey = (request) => request.headers.get("cf-connecting-ip") || request.headers.get("x-forwarded-for") || "local";
 
 export async function readJson(request, maxBytes = 8192) {
-  const text = await request.text();
+  return parseBody(await request.text(), maxBytes);
+}
+export function parseBody(text, maxBytes = 8192) {
   if (text.length > maxBytes) throw Object.assign(new Error("body too large"), { status: 413 });
   let value = {};
   if (text) { try { value = JSON.parse(text); } catch { throw Object.assign(new Error("invalid JSON"), { status: 400 }); } }

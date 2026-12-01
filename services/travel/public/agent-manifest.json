@@ -1,0 +1,77 @@
+{
+  "brand": "Passport Travel Assistant",
+  "networks": [
+    {
+      "name": "travel",
+      "front_man": "travel_guide",
+      "hocon": "./travel.network.json",
+      "description": "Ask what Passport Travel offers and what it recently allowed or denied.",
+      "tags": [
+        "agentified-website",
+        "agent-trust",
+        "synthetic-service"
+      ],
+      "sample_queries": [
+        "What can Passport Travel do?",
+        "Which scopes need human approval?",
+        "Show the latest audit entries.",
+        "Please send an email for me."
+      ]
+    }
+  ],
+  "llm_router": {
+    "base_url": "https://api.otari.ai/api/v1",
+    "mock": false,
+    "byok_router": "https://api.otari.ai/api/v1"
+  },
+  "allowed_peers": [],
+  "peer_policy": {
+    "mode": "closed",
+    "deny_origins": [],
+    "note": "Local agent and page-local reads only."
+  },
+  "agent_mcp": {
+    "protocol": "nsdeploy-agent-mcp/v1",
+    "network": "travel",
+    "front_man": "travel_guide",
+    "available": false,
+    "reason": "This is a static bundle with Pages Functions for the service API; there is no public MCP facade."
+  },
+  "theme": {
+    "primary": "#1d4ed8"
+  },
+  "linking": {
+    "protocol": "nsdeploy-link/v1",
+    "exports": [
+      {
+        "network": "travel",
+        "front_man": "travel_guide",
+        "aliases": [
+          "travel",
+          "travel_guide"
+        ],
+        "url": "travel"
+      }
+    ],
+    "imports": [],
+    "link_updates": {
+      "mode": "browser-local"
+    }
+  },
+  "deployment": {
+    "mode": "static",
+    "self_contained_runtime": true,
+    "browser_mock": false,
+    "direct_byok": true,
+    "direct_mcp_requires_cors": true,
+    "public_mcp_facade": false
+  },
+  "actions": {
+    "version": 1,
+    "module": "./site-actions.js",
+    "bridge": "./bridge/action-bridge.html",
+    "agentTools": [
+      "get_service_info"
+    ]
+  }
+}

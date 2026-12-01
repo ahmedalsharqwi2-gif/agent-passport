@@ -122,3 +122,19 @@ export async function verifyHttpRequest(token, deps) {
   }
   return { allowed: true, status: 200, reason: "granted", steps, claims: credClaims, request: reqClaims, capability: cap, scope };
 }
+
+export const TYP_OWNER = "ap-owner+jwt";
+// The human owner proves control of a session by signing each owner request with a non-extractable key held in the browser.
+export async function signOwnerProof({ ownerKey, sessionId, ownerKid, method, url, body = "", now = Date.now() }) {
+  const iat = Math.floor(now / 1000), u = new URL(url);
+  return new SignJWT({ htm: method.toUpperCase(), htu: u.origin + u.pathname, bh: await sha256b64url(body) })
+    .setProtectedHeader({ alg: ALG, kid: ownerKid, typ: TYP_OWNER }).setIssuer(sessionId).setIssuedAt(iat).setExpirationTime(iat + 60).setJti(globalThis.crypto.randomUUID()).sign(ownerKey);
+}
+export async function verifyOwnerProof(token, { ownerJwk, sessionId, method, url, body = "", now = Date.now(), claimNonce }) {
+  try {
+    const { payload } = await jwtVerify(token, await importJWK(ownerJwk, ALG), { algorithms: [ALG], issuer: sessionId, currentDate: new Date(now), clockTolerance: CLOCK_TOLERANCE_S, typ: TYP_OWNER });
+    const u = new URL(url);
+    if (payload.exp - payload.iat > 120 || payload.htm !== method.toUpperCase() || payload.htu !== u.origin + u.pathname || payload.bh !== await sha256b64url(body)) return false;
+    return await claimNonce(payload.jti, payload.exp + CLOCK_TOLERANCE_S);
+  } catch { return false; }
+}

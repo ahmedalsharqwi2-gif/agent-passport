@@ -1,0 +1,7 @@
+{
+  "protocol": "nsdeploy-agent-mcp/v1",
+  "network": "documents",
+  "front_man": "documents_guide",
+  "available": false,
+  "reason": "This is a static bundle with Pages Functions for the service API; there is no public MCP facade."
+}

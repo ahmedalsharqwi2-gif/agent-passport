@@ -1,9 +1,9 @@
 // AgentPassport issuer API: sessions, credential issuance, human approvals, revocation, status, audit.
 // The signing key is a Cloudflare secret (ISSUER_PRIVATE_JWK). Only the public JWK is ever served.
 import { importJWK } from "../vendor/jose/index.js";
-import { issueBoundCredential, publicOnly, thumbprint, sha256hex, ALG } from "./protocol.js";
+import { issueBoundCredential, publicOnly, thumbprint, verifyOwnerProof, ALG } from "./protocol.js";
 import { ALL_CAPABILITIES, MAX_TTL_SECONDS } from "./catalog.js";
-import { json, corsHeaders, RateLimiter, clientKey, readJson, appendAudit, readAudit } from "./http.js";
+import { json, corsHeaders, RateLimiter, clientKey, parseBody, appendAudit, readAudit } from "./http.js";
 
 const ID = /^[A-Za-z0-9_-]{8,64}$/;
 
@@ -20,12 +20,20 @@ export function createIssuer({ issuerUrl, allowedOrigins = [], allowedAudiences,
     return keyCache;
   }
 
-  async function owner(request, db) {
-    const sid = request.headers.get("x-session") || "", secret = request.headers.get("x-owner-secret") || "";
-    if (!ID.test(sid) || secret.length < 16 || secret.length > 128) return null;
-    const row = await db.prepare("SELECT owner_hash FROM sessions WHERE id = ?").bind(sid).first();
-    if (!row || row.owner_hash !== await sha256hex(secret)) return null;
-    return sid;
+  async function owner(request, db, raw, now) {
+    const sid = request.headers.get("x-session") || "", proof = request.headers.get("x-owner-proof") || "";
+    if (!ID.test(sid) || proof.length < 20 || proof.length > 2000) return null;
+    const row = await db.prepare("SELECT owner_jwk FROM sessions WHERE id = ?").bind(sid).first();
+    if (!row) return null;
+    const ok = await verifyOwnerProof(proof, {
+      ownerJwk: JSON.parse(row.owner_jwk), sessionId: sid, method: request.method, url: request.url, body: raw, now,
+      claimNonce: async (jti, exp) => {
+        await db.prepare("DELETE FROM nonces WHERE exp < ?").bind(Math.floor(now / 1000)).run();
+        const r = await db.prepare("INSERT OR IGNORE INTO nonces (service, jti, exp) VALUES ('issuer', ?, ?)").bind(jti, exp).run();
+        return (r.meta?.changes ?? r.changes) === 1;
+      },
+    });
+    return ok ? sid : null;
   }
 
   function validateCaps(caps) {
@@ -58,6 +66,7 @@ export function createIssuer({ issuerUrl, allowedOrigins = [], allowedAudiences,
     const db = env.DB;
     if (!db || !env.ISSUER_PRIVATE_JWK) return reply({ error: "misconfigured", reason: "issuer is not configured" }, 500);
     const p = url.pathname, m = request.method;
+    const raw = m === "POST" ? await request.text() : "";
     try {
       if (m === "GET" && p === "/api/jwks") return reply((await signer(env)).jwks);
       if (m === "GET" && p === "/api/status") {
@@ -69,18 +78,18 @@ export function createIssuer({ issuerUrl, allowedOrigins = [], allowedAudiences,
       if (m === "GET" && p === "/api/audit") return reply({ service: "issuer", events: await readAudit(db, "issuer", Number(url.searchParams.get("limit")) || 50) });
 
       if (m === "POST" && p === "/api/session") {
-        const { value } = await readJson(request);
-        if (!ID.test(value.sessionId || "") || !/^[0-9a-f]{64}$/.test(value.ownerHash || "")) return reply({ error: "bad_request" }, 400);
-        const r = await db.prepare("INSERT OR IGNORE INTO sessions (id, owner_hash, created) VALUES (?, ?, ?)").bind(value.sessionId, value.ownerHash, new Date(now).toISOString()).run();
+        const { value } = { value: parseBody(raw).value };
+        if (!ID.test(value.sessionId || "") || !validAgentJwk(value.ownerJwk)) return reply({ error: "bad_request", reason: "sessionId and a public Ed25519 ownerJwk are required" }, 400);
+        const r = await db.prepare("INSERT OR IGNORE INTO sessions (id, owner_jwk, created) VALUES (?, ?, ?)").bind(value.sessionId, JSON.stringify(publicOnly(value.ownerJwk)), new Date(now).toISOString()).run();
         const created = (r.meta?.changes ?? r.changes) === 1;
         if (created) await appendAudit(db, "issuer", { decision: "session", session: value.sessionId.slice(0, 8) }, now);
         return reply({ ok: true, created }, created ? 201 : 200);
       }
 
       if (m === "POST" && p === "/api/credentials") {
-        const { value } = await readJson(request);
-        const sid = await owner(request, db);
-        if (!sid) return reply({ error: "unauthorized", reason: "unknown session or owner secret" }, 401);
+        const { value } = { value: parseBody(raw).value };
+        const sid = await owner(request, db, raw, now);
+        if (!sid) return reply({ error: "unauthorized", reason: "missing or invalid owner proof" }, 401);
         if (!validAgentJwk(value.agentJwk)) return reply({ error: "bad_request", reason: "agentJwk must be a public Ed25519 JWK" }, 400);
         if (!ID.test(value.agentId || "")) return reply({ error: "bad_request", reason: "agentId" }, 400);
         if (!allowedAudiences().includes(value.audience)) return reply({ error: "bad_audience", reason: "audience is not a registered service" }, 400);
@@ -98,14 +107,14 @@ export function createIssuer({ issuerUrl, allowedOrigins = [], allowedAudiences,
       }
 
       if (m === "GET" && p === "/api/credentials") {
-        const sid = await owner(request, db);
+        const sid = await owner(request, db, raw, now);
         if (!sid) return reply({ error: "unauthorized" }, 401);
         const { results } = await db.prepare("SELECT c.jti, c.sub, c.aud, c.caps, c.exp, (r.jti IS NOT NULL) AS revoked FROM credentials c LEFT JOIN revocations r ON r.jti = c.jti WHERE c.session = ? ORDER BY c.created DESC LIMIT 100").bind(sid).all();
         return reply({ credentials: results.map((r) => ({ ...r, caps: JSON.parse(r.caps), revoked: !!r.revoked })) });
       }
 
       if (m === "GET" && p === "/api/approvals") {
-        const sid = await owner(request, db);
+        const sid = await owner(request, db, raw, now);
         if (!sid) return reply({ error: "unauthorized" }, 401);
         const { results } = await db.prepare("SELECT id, agent_id, audience, caps, status, created FROM approvals WHERE session = ? ORDER BY created DESC LIMIT 50").bind(sid).all();
         return reply({ approvals: results.map((r) => ({ ...r, caps: JSON.parse(r.caps) })) });
@@ -116,9 +125,9 @@ export function createIssuer({ issuerUrl, allowedOrigins = [], allowedAudiences,
         return r ? reply({ id: mm[1], status: r.status }) : reply({ error: "not_found" }, 404);
       }
       if (m === "POST" && (mm = p.match(/^\/api\/approvals\/([0-9a-f-]{36})\/decision$/))) {
-        const sid = await owner(request, db);
+        const sid = await owner(request, db, raw, now);
         if (!sid) return reply({ error: "unauthorized", reason: "only the owner session can decide" }, 401);
-        const { value } = await readJson(request);
+        const { value } = { value: parseBody(raw).value };
         const row = await db.prepare("SELECT * FROM approvals WHERE id = ? AND session = ?").bind(mm[1], sid).first();
         if (!row) return reply({ error: "not_found" }, 404);
         if (row.status !== "pending") return reply({ error: "conflict", reason: `already ${row.status}` }, 409);
@@ -135,7 +144,7 @@ export function createIssuer({ issuerUrl, allowedOrigins = [], allowedAudiences,
         return reply({ id: row.id, status, caps });
       }
       if (m === "POST" && p === "/api/credentials/claim") {
-        const { value } = await readJson(request);
+        const { value } = { value: parseBody(raw).value };
         const row = await db.prepare("SELECT * FROM approvals WHERE id = ?").bind(String(value.approvalId || "")).first();
         if (!row) return reply({ error: "not_found" }, 404);
         if (!validAgentJwk(value.agentJwk) || await thumbprint(publicOnly(value.agentJwk)) !== row.agent_thumb) return reply({ error: "forbidden", reason: "key does not match the approved agent" }, 403);
@@ -149,9 +158,9 @@ export function createIssuer({ issuerUrl, allowedOrigins = [], allowedAudiences,
       }
 
       if (m === "POST" && p === "/api/revocations") {
-        const sid = await owner(request, db);
+        const sid = await owner(request, db, raw, now);
         if (!sid) return reply({ error: "unauthorized", reason: "only the owner session can revoke" }, 401);
-        const { value } = await readJson(request);
+        const { value } = { value: parseBody(raw).value };
         let rows;
         if (value.jti) rows = (await db.prepare("SELECT jti, sub FROM credentials WHERE jti = ? AND session = ?").bind(String(value.jti), sid).all()).results;
         else if (value.agentId) rows = (await db.prepare("SELECT jti, sub FROM credentials WHERE sub = ? AND session = ?").bind(String(value.agentId), sid).all()).results;

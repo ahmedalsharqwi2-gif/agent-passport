@@ -1,0 +1,11 @@
+{
+  "networks": [
+    {
+      "name": "travel"
+    }
+  ],
+  "actions": {
+    "version": 1,
+    "module": "./bridge-actions.js"
+  }
+}

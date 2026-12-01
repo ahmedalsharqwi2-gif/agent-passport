@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { generateKeyPair, exportJWK } from "../site/vendor/jose/index.js";
-import { signHttpRequest, publicOnly, thumbprint, sha256hex } from "../site/sdk/protocol.js";
+import { signHttpRequest, signOwnerProof, publicOnly, thumbprint } from "../site/sdk/protocol.js";
 import { verifyAuditRows } from "../site/sdk/http.js";
 import { startWorld } from "./helpers/world.js";
 
@@ -9,16 +9,23 @@ const post = (url, body, headers = {}) => fetch(url, { method: "POST", headers: 
 const get = (url, headers = {}) => fetch(url, { headers });
 
 async function setup(w) {
-  const sessionId = "sess_" + crypto.randomUUID().slice(0, 12), secret = "owner-secret-" + crypto.randomUUID();
-  const r = await post(`${w.issuer}/api/session`, { sessionId, ownerHash: await sha256hex(secret) });
+  const sessionId = "sess_" + crypto.randomUUID().slice(0, 12);
+  const ok = await generateKeyPair("EdDSA", { extractable: false });
+  const ownerJwk = await exportJWK(ok.publicKey), ownerKid = await thumbprint(ownerJwk);
+  const r = await post(`${w.issuer}/api/session`, { sessionId, ownerJwk });
   assert.equal(r.status, 201);
-  const kp = await generateKeyPair("EdDSA", { extractable: false });
   const ex = await generateKeyPair("EdDSA", { extractable: true });
   const jwk = await exportJWK(ex.publicKey);
-  return { sessionId, secret, owner: { "x-session": sessionId, "x-owner-secret": secret }, key: ex.privateKey, jwk, kp };
+  // owner(url, method, body) builds a fresh signed owner proof for that exact request
+  const owner = async (url, method, body = "", key = ok.privateKey) => ({ "x-session": sessionId, "x-owner-proof": await signOwnerProof({ ownerKey: key, sessionId, ownerKid, method, url, body }) });
+  return { sessionId, owner, key: ex.privateKey, jwk };
+}
+async function ownerPost(w, s, path, body, key) {
+  const url = `${w.issuer}${path}`, text = JSON.stringify(body);
+  return fetch(url, { method: "POST", headers: { "content-type": "application/json", ...(await s.owner(url, "POST", text, key)) }, body: text });
 }
 async function getCred(w, s, audience, capabilities, agentId = "agent_travel01") {
-  const r = await post(`${w.issuer}/api/credentials`, { agentId, agentJwk: s.jwk, audience, capabilities }, s.owner);
+  const r = await ownerPost(w, s, "/api/credentials", { agentId, agentJwk: s.jwk, audience, capabilities });
   return { r, body: await r.json() };
 }
 async function call(w, s, svc, cred, cap, scope, o = {}) {
@@ -55,8 +62,14 @@ test("real cross-origin flow: allow, deny, replay, revoke, approval, audit chain
     const s2 = { ...s, key: other.privateKey, jwk: await exportJWK(other.publicKey) };
     r = await call(w, s2, "travel", c1.credential, "trip.search", "eu"); assert.equal(r.status, 403);
     // non-owner cannot issue or revoke
-    r = await post(`${w.issuer}/api/credentials`, { agentId: "agent_x1234567", agentJwk: s.jwk, audience: w.travel, capabilities: [{ name: "trip.search", scopes: ["eu"] }] }, { "x-session": s.sessionId, "x-owner-secret": "wrong-secret-wrong-secret" });
+const wrong = await generateKeyPair("EdDSA", { extractable: false });
+    r = await ownerPost(w, s, "/api/credentials", { agentId: "agent_x1234567", agentJwk: s.jwk, audience: w.travel, capabilities: [{ name: "trip.search", scopes: ["eu"] }] }, wrong.privateKey);
     assert.equal(r.status, 401);
+    // owner proof cannot be replayed or moved to another body
+    { const url = `${w.issuer}/api/revocations`, text = JSON.stringify({ jti: "x".repeat(10) }); const h = await s.owner(url, "POST", text);
+      const a = await fetch(url, { method: "POST", headers: h, body: text }); assert.notEqual(a.status, 401);
+      const b = await fetch(url, { method: "POST", headers: h, body: text }); assert.equal(b.status, 401);
+      const h2 = await s.owner(url, "POST", text); const c = await fetch(url, { method: "POST", headers: h2, body: JSON.stringify({ jti: "y".repeat(10) }) }); assert.equal(c.status, 401); }
     // sensitive scope needs approval
     const { r: r202, body: p } = await getCred(w, s, w.documents, [{ name: "doc.read", scopes: ["synthetic:contracts"] }], "agent_docs0001");
     assert.equal(r202.status, 202);
@@ -66,19 +79,19 @@ test("real cross-origin flow: allow, deny, replay, revoke, approval, audit chain
     // claim before approval is pending
     r = await post(`${w.issuer}/api/credentials/claim`, { approvalId, agentJwk: s.jwk }); assert.equal(r.status, 202);
     // owner approves
-    r = await post(`${w.issuer}/api/approvals/${approvalId}/decision`, { decision: "approve" }, s.owner); assert.equal((await r.json()).status, "approved");
+    r = await ownerPost(w, s, `/api/approvals/${approvalId}/decision`, { decision: "approve" }); assert.equal((await r.json()).status, "approved");
     r = await post(`${w.issuer}/api/credentials/claim`, { approvalId, agentJwk: s.jwk }); const c2 = await r.json(); assert.equal(c2.status, "issued");
     r = await post(`${w.issuer}/api/credentials/claim`, { approvalId, agentJwk: s.jwk }); assert.equal(r.status, 409);
     r = await call(w, s, "documents", c2.credential, "doc.read", "synthetic:contracts", { agentId: "agent_docs0001" });
     // credential subject is agent_docs0001, request iss must match
     assert.equal(r.status, 200);
     // revocation takes effect at the service
-    r = await post(`${w.issuer}/api/revocations`, { jti: c2.jti }, s.owner); assert.deepEqual((await r.json()).revoked, [c2.jti]);
+    r = await ownerPost(w, s, "/api/revocations", { jti: c2.jti }); assert.deepEqual((await r.json()).revoked, [c2.jti]);
     r = await call(w, s, "documents", c2.credential, "doc.read", "synthetic:contracts", { agentId: "agent_docs0001" });
     assert.equal(r.status, 403); assert.match((await r.json()).reason, /revoked/);
     // rejection path
     const { body: p2 } = await getCred(w, s, w.documents, [{ name: "doc.read", scopes: ["synthetic:contracts"] }], "agent_docs0002");
-    await post(`${w.issuer}/api/approvals/${p2.approvalId}/decision`, { decision: "reject" }, s.owner);
+    await ownerPost(w, s, `/api/approvals/${p2.approvalId}/decision`, { decision: "reject" });
     r = await post(`${w.issuer}/api/credentials/claim`, { approvalId: p2.approvalId, agentJwk: s.jwk }); assert.equal(r.status, 403);
     // a non-sensitive credential cannot read the sensitive scope even if forged request names it
     const { body: c3 } = await getCred(w, s, w.documents, [{ name: "doc.read", scopes: ["synthetic:reports"] }], "agent_docs0003");
