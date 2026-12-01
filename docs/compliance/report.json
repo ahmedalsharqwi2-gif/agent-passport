@@ -1,0 +1,117 @@
+{
+  "site": "https://agent-passport-7aa.pages.dev",
+  "checkedAt": "2026-12-01T18:35:53.005Z",
+  "specCommit": "f8a47134ed2ad99158bd6e0f0b864e541b8f709e",
+  "passed": 18,
+  "total": 18,
+  "checks": [
+    {
+      "id": "C1",
+      "requirement": "agent-manifest.json is public JSON",
+      "ok": true,
+      "evidence": "HTTP 200 application/json"
+    },
+    {
+      "id": "C2",
+      "requirement": "manifest sends CORS for other origins",
+      "ok": true,
+      "evidence": "access-control-allow-origin: *"
+    },
+    {
+      "id": "C3",
+      "requirement": "manifest lists a network with name, front_man, hocon",
+      "ok": true,
+      "evidence": "{\"name\":\"passport\",\"front_man\":\"passport_guide\",\"hocon\":\"./passport.network.json\"}"
+    },
+    {
+      "id": "C4",
+      "requirement": "public agent network JSON resolves and parses",
+      "ok": true,
+      "evidence": "HTTP 200, tools=1"
+    },
+    {
+      "id": "C5",
+      "requirement": "network JSON sends CORS",
+      "ok": true,
+      "evidence": "access-control-allow-origin: *"
+    },
+    {
+      "id": "C6",
+      "requirement": "front agent exists in network",
+      "ok": true,
+      "evidence": "passport_guide"
+    },
+    {
+      "id": "C7",
+      "requirement": "links.json is public JSON",
+      "ok": true,
+      "evidence": "HTTP 200"
+    },
+    {
+      "id": "C8",
+      "requirement": "interaction interface (HTML page) loads",
+      "ok": true,
+      "evidence": "HTTP 200, has #agent-app mount"
+    },
+    {
+      "id": "C9",
+      "requirement": "page sets a Content-Security-Policy (meta or header)",
+      "ok": true,
+      "evidence": "meta tag present in index.html"
+    },
+    {
+      "id": "C10",
+      "requirement": "nosniff header present",
+      "ok": true,
+      "evidence": "x-content-type-options: nosniff"
+    },
+    {
+      "id": "C11",
+      "requirement": "browser runtime is served",
+      "ok": true,
+      "evidence": "HTTP 200"
+    },
+    {
+      "id": "C12",
+      "requirement": "sandbox worker has restrictive CSP header",
+      "ok": true,
+      "evidence": "csp: default-src 'none'; script-src blob:; connect-src 'none'; worker-src 'none'"
+    },
+    {
+      "id": "C13",
+      "requirement": "website actions module is served",
+      "ok": true,
+      "evidence": "HTTP 200"
+    },
+    {
+      "id": "C14",
+      "requirement": "bridge manifest is public",
+      "ok": true,
+      "evidence": "HTTP 200"
+    },
+    {
+      "id": "C15",
+      "requirement": "bridge page loads (redirects allowed)",
+      "ok": true,
+      "evidence": "HTTP 200, final /bridge/action-bridge"
+    },
+    {
+      "id": "C16",
+      "requirement": "BYOK LLM configuration declared, host pays nothing",
+      "ok": true,
+      "evidence": "{\"direct_byok\":true,\"mock\":false}"
+    },
+    {
+      "id": "S1",
+      "requirement": "official build_network.mjs --check passes (generated files up to date)",
+      "ok": true,
+      "evidence": "WARNING: No \"cruse\" block. The render_cruse tool and generative UI context will be off. | OK: these files are up to date:"
+    },
+    {
+      "id": "S2",
+      "requirement": "official check_partner.mjs passes against the live network URL",
+      "ok": true,
+      "evidence": "WARNING: The bridge page at https://agent-passport-7aa.pages.dev/bridge/action-bridge.html redirects to https://agent-passport-7aa.pages.dev/bridge/action-bridge. The runtime follows it. | OK: https://agent-passport-7aa.pages.dev/passport can be called from other sites."
+    }
+  ]
+}

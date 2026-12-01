@@ -83,3 +83,10 @@ Ties break by criteria in that order.
 1. Reference runtime location and licence: confirm the exact path and Apache-2.0 terms in the spec repo before copying.
 2. Whether the rules' "interface to configure LLMs and keys" is optional (rules) or required (spec README). Build it either way.
 3. Cross-site actions: spec says transport is outside the minimum profile. Plan real cross-origin demo only if CORS-enabled static hosts allow it; otherwise label it as same-origin simulation.
+
+## Upstream specification version (recorded 2026-12-01)
+- Repo: https://github.com/cognizant-ai-labs/agentic-web, `main` at commit f8a47134ed2ad99158bd6e0f0b864e541b8f709e (2026-12-01 08:49 PST). Re-checked at 20:34 Cairo: still the same commit.
+- Spec document: `docs/worldwide_agentic_web_mvp_spec.md`, MVP Profile 0.3, 18 Nov 2026.
+- Rules say the Project must conform to the spec "as of the start of the Submission Period" (11 Nov 2026). The repo says it changes often. We follow the latest `main` and the official `agentify-website` tooling, and re-check before submission.
+- `site/runtime/` is byte-identical to that commit's `skills/agentify-website/runtime/` (diff -rq clean).
+- Production check: docs/compliance/report.md (18/18 on 2026-12-01 against the live site).

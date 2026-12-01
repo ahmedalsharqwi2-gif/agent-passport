@@ -6,8 +6,8 @@ import { DemoWorld } from "../demo.js";
 
 class BridgeActions {
   // Exact origins allowed to call this read. The owner has not approved "*", so only this
-  // site's own origin is listed. Add more origins here only with the owner's approval.
-  static CALLERS = ["https://ahmedalsharqwi2-gif.github.io"];
+  // site's own production origin is listed. Add more origins here only with the owner's approval.
+  static CALLERS = ["https://agent-passport-7aa.pages.dev"];
 
   static registerActions(actions) {
     actions.register(BridgeActions.listAgentsAction());
