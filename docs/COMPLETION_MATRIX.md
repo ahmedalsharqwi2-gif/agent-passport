@@ -21,8 +21,11 @@ Only DONE items have evidence listed. "Verified" means a test in `tests/` passes
 | Hosting | GitHub Pages deployment, tested live | TODO (needs Ahmed's approval to publish) | none |
 | Lint/types/e2e | Lint, type checks, browser e2e | PARTIAL: ESLint passes (`npm run lint`); e2e 12/12 checks pass in headless Chrome (`npm run e2e` with the site served locally); no type checking | local runs |
 | Screenshots | Real screenshots of the live site | TODO | none |
-| Video | Under 2 min, YouTube, Ahmed explains | TODO | none |
-| Submission | Devpost entry | NOT STARTED, needs Ahmed's go-ahead | none |
+| Video | Under 2 min, YouTube, Ahmed explains | PARTIAL: script drafted (docs/VIDEO_SCRIPT.md, 1:45 target). Not recorded, not uploaded; needs Ahmed's voice and a deployed site | script |
+| Submission | Devpost description | DRAFT (docs/DEVPOST_DESCRIPTION.md). Entry not created or submitted; needs Ahmed's go-ahead | draft |
+| Threat model | Threats tied to tests | DONE (docs/THREAT_MODEL.md) | file |
+| Performance | Load check | Local only: 122 requests, 546 KB, 2.6 s on localhost, many from the unbundled jose build. Not tested on a real host | local run |
+| Keyboard | Tab order and focus | Automated check only: 37 focus stops reached, visible outline on all. No manual screen-reader pass | local run |
 
 ## Known limitations
 - Persistence is not implemented (in-memory only).
