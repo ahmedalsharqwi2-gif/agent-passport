@@ -139,3 +139,19 @@ export async function verifyOwnerProof(token, { ownerJwk, sessionId, method, url
     return await claimNonce(payload.jti, payload.exp + CLOCK_TOLERANCE_S);
   } catch { return false; }
 }
+
+export const TYP_AGENT = "ap-agent+jwt";
+// An agent proves it holds its key when it asks the issuer for a credential (used by the hosted agent).
+export async function signAgentProof({ agentKey, agentId, agentKid, method, url, body = "", now = Date.now() }) {
+  const iat = Math.floor(now / 1000), u = new URL(url);
+  return new SignJWT({ htm: method.toUpperCase(), htu: u.origin + u.pathname, bh: await sha256b64url(body) })
+    .setProtectedHeader({ alg: ALG, kid: agentKid, typ: TYP_AGENT }).setIssuer(agentId).setIssuedAt(iat).setExpirationTime(iat + 60).setJti(globalThis.crypto.randomUUID()).sign(agentKey);
+}
+export async function verifyAgentProof(token, { agentJwk, agentId, method, url, body = "", now = Date.now(), claimNonce }) {
+  try {
+    const { payload } = await jwtVerify(token, await importJWK(agentJwk, ALG), { algorithms: [ALG], issuer: agentId, currentDate: new Date(now), clockTolerance: CLOCK_TOLERANCE_S, typ: TYP_AGENT });
+    const u = new URL(url);
+    if (payload.exp - payload.iat > 120 || payload.htm !== method.toUpperCase() || payload.htu !== u.origin + u.pathname || payload.bh !== await sha256b64url(body)) return false;
+    return await claimNonce(payload.jti, payload.exp + CLOCK_TOLERANCE_S);
+  } catch { return false; }
+}

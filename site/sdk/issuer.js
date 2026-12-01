@@ -1,13 +1,14 @@
 // AgentPassport issuer API: sessions, credential issuance, human approvals, revocation, status, audit.
 // The signing key is a Cloudflare secret (ISSUER_PRIVATE_JWK). Only the public JWK is ever served.
 import { importJWK } from "../vendor/jose/index.js";
-import { issueBoundCredential, publicOnly, thumbprint, verifyOwnerProof, ALG } from "./protocol.js";
+import { issueBoundCredential, publicOnly, thumbprint, verifyOwnerProof, verifyAgentProof, ALG } from "./protocol.js";
+import { createHosted } from "./hosted.js";
 import { ALL_CAPABILITIES, MAX_TTL_SECONDS } from "./catalog.js";
 import { json, corsHeaders, RateLimiter, clientKey, parseBody, appendAudit, readAudit } from "./http.js";
 
 const ID = /^[A-Za-z0-9_-]{8,64}$/;
 
-export function createIssuer({ issuerUrl, allowedOrigins = [], allowedAudiences, rateLimit = 120 }) {
+export function createIssuer({ issuerUrl, allowedOrigins = [], allowedAudiences, rateLimit = 120, modelImpl }) {
   const limiter = new RateLimiter(rateLimit);
   let keyCache = null;
 
@@ -57,7 +58,9 @@ export function createIssuer({ issuerUrl, allowedOrigins = [], allowedAudiences,
     return { credential: cred, jti: claims.jti, exp: claims.exp };
   }
 
-  return async function handle(request, env = {}) {
+  const hosted = createHosted({ issuerUrl, allowedAudiences, modelImpl });
+
+  async function handle(request, env = {}) {
     const url = new URL(request.url), now = env.now ?? Date.now();
     const cors = corsHeaders(request, allowedOrigins);
     const reply = (b, st = 200) => json(b, st, cors);
@@ -157,6 +160,40 @@ export function createIssuer({ issuerUrl, allowedOrigins = [], allowedAudiences,
         return reply({ status: "issued", ...out }, 201);
       }
 
+      // The agent itself asks for a credential, proving it holds its key. Policy comes from the owner's grant, not from the agent.
+      if (m === "POST" && p === "/api/agent/credentials") {
+        const { value } = { value: parseBody(raw).value };
+        const th = request.headers.get("x-agent") || "", proof = request.headers.get("x-agent-proof") || "";
+        const g = /^[A-Za-z0-9_-]{43}$/.test(th) ? await db.prepare("SELECT * FROM agent_grants WHERE thumb = ?").bind(th).first() : null;
+        if (!g || g.expires < Math.floor(now / 1000)) return reply({ error: "no_grant", reason: "no active owner grant for this agent key" }, 403);
+        const gj = JSON.parse(g.agent_jwk), aud = gj.aud;
+        const okProof = await verifyAgentProof(proof, { agentJwk: publicOnly(gj), agentId: g.agent_id, method: m, url: request.url, body: raw, now, claimNonce: async (jti, exp) => { const r = await db.prepare("INSERT OR IGNORE INTO nonces (service, jti, exp) VALUES ('issuer', ?, ?)").bind(jti, exp).run(); return (r.meta?.changes ?? r.changes) === 1; } });
+        if (!okProof) return reply({ error: "unauthorized", reason: "invalid agent proof" }, 401);
+        if (value.audience !== aud) { await appendAudit(db, "issuer", { decision: "agent_request_denied", agent: g.agent_id, reason: "audience outside the owner's grant" }, now); return reply({ status: "denied", reason: "audience is outside the owner's grant" }, 403); }
+        const bad = validateCaps(value.capabilities);
+        if (bad) return reply({ error: "bad_capabilities", reason: bad }, 400);
+        const auto = JSON.parse(g.auto), askable = JSON.parse(g.askable);
+        const has = (list, c, s) => list.some((x) => x.name === c.name && x.scopes.includes(s));
+        let needsHuman = false;
+        for (const c of value.capabilities) for (const s of c.scopes) {
+          if (has(auto, c, s)) continue;
+          if (has(askable, c, s)) { needsHuman = true; continue; }
+          await appendAudit(db, "issuer", { decision: "agent_request_denied", agent: g.agent_id, aud, reason: `${c.name} on ${s} is outside the owner's grant`, caps: value.capabilities }, now);
+          return reply({ status: "denied", reason: `${c.name} on ${s} is outside what the owner delegated to this agent` }, 403);
+        }
+        const ttl = Math.min(Math.max(Number(value.ttlSeconds) || 300, 5), MAX_TTL_SECONDS), agentJwk = publicOnly(gj);
+        if (needsHuman) {
+          const id = crypto.randomUUID();
+          await db.prepare("INSERT INTO approvals (id, session, agent_id, agent_thumb, audience, caps, ttl, status, created) VALUES (?, ?, ?, ?, ?, ?, ?, 'pending', ?)").bind(id, g.session, g.agent_id, th, aud, JSON.stringify(value.capabilities), ttl, new Date(now).toISOString()).run();
+          await appendAudit(db, "issuer", { decision: "approval_requested", agent: g.agent_id, aud, caps: value.capabilities, approvalId: id }, now);
+          return reply({ status: "pending_approval", approvalId: id }, 202);
+        }
+        return reply({ status: "issued", ...(await issue(env, db, { session: g.session, agentJwk, audience: aud, caps: value.capabilities, ttl, subject: g.agent_id, now })) }, 201);
+      }
+      if (p.startsWith("/api/hosted/")) {
+        return hosted.route({ request, env, db, now, raw, p, m, reply, owner: () => owner(request, db, raw, now), handle });
+      }
+
       if (m === "POST" && p === "/api/revocations") {
         const sid = await owner(request, db, raw, now);
         if (!sid) return reply({ error: "unauthorized", reason: "only the owner session can revoke" }, 401);
@@ -176,4 +213,5 @@ export function createIssuer({ issuerUrl, allowedOrigins = [], allowedAudiences,
       return reply({ error: "request_failed", reason: e.status ? e.message : "internal error" }, e.status || 500);
     }
   };
+  return handle;
 }

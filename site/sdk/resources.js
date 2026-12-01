@@ -4,6 +4,8 @@ const TRIPS = {
   mena: [{ id: "T-3", route: "CAI to AMM", date: "2027-03-20", price_eur: 90 }],
 };
 export const travelResources = {
+  // Synthetic booking. No real reservation, payment or personal data exists anywhere.
+  "trip.book": (scope) => { const t = [...TRIPS.eu, ...TRIPS.mena].find((x) => x.id === scope); return t ? { booking: { reference: `SYN-${t.id}-${t.date.replaceAll("-", "")}`, tripId: t.id, route: t.route, date: t.date, status: "confirmed (synthetic, nothing was reserved or charged)" } } : { error: "unknown trip" }; },
   "trip.search": (scope, params) => (TRIPS[scope] || []).filter((t) => !Number.isFinite(params.maxPriceEur) || t.price_eur <= params.maxPriceEur),
 };
 

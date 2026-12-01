@@ -75,6 +75,11 @@ export class AgentPassportClient {
   revoke(target) { return this.ownerRequest("POST", "/api/revocations", target); }
   approvals() { return this.ownerRequest("GET", "/api/approvals"); }
   credentials() { return this.ownerRequest("GET", "/api/credentials"); }
+  // Hosted real-model agent (runs server-side; the owner key signs every call, the model key never leaves the server).
+  hostedStatus() { return this.ownerRequest("GET", "/api/hosted/status"); }
+  hostedStart() { return this.ownerRequest("POST", "/api/hosted/runs", {}); }
+  hostedStep(runId, message) { return this.ownerRequest("POST", `/api/hosted/runs/${runId}/step`, { message }); }
+  hostedRun(runId) { return this.ownerRequest("GET", `/api/hosted/runs/${runId}`); }
   async status(jti) { return (await this.fetch(`${this.issuer}/api/status?jti=${encodeURIComponent(jti)}`)).json(); }
   async info(service) { return (await this.fetch(`${this.services[service]}/api/info`)).json(); }
   async audit(service) {

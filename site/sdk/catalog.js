@@ -4,6 +4,8 @@ export const SERVICES = {
     name: "Passport Travel",
     capabilities: {
       "trip.search": { scopes: ["eu", "mena"], sensitive: [] },
+      // Synthetic booking: creates a fake reference only. One scope per trip, all need a human.
+      "trip.book": { scopes: ["T-1", "T-2", "T-3"], sensitive: ["T-1", "T-2", "T-3"] },
     },
   },
   documents: {

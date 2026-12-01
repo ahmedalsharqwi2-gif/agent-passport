@@ -22,13 +22,13 @@ function listen(handler, env) {
   });
 }
 
-export async function startWorld({ clock } = {}) {
+export async function startWorld({ clock, modelImpl } = {}) {
   const { privateKey, publicKey } = await generateKeyPair("EdDSA", { extractable: true });
   const issuerPrivate = JSON.stringify(await exportJWK(privateKey));
   const DB = createD1();
   const app = { origin: "http://app.test" };
   const state = { now: undefined };
-  const env = () => ({ DB, ISSUER_PRIVATE_JWK: issuerPrivate, now: clock ? clock() : undefined });
+  const env = () => ({ DB, ISSUER_PRIVATE_JWK: issuerPrivate, now: clock ? clock() : undefined, GEMINI_API_KEY: modelImpl ? 'test-double' : undefined });
   const ports = {};
   const cell = {};
   const issuerHandler = (r, e) => cell.issuer(r, e);
@@ -37,7 +37,7 @@ export async function startWorld({ clock } = {}) {
   const i = await listen(issuerHandler, env), t = await listen(travelHandler, env), d = await listen(docsHandler, env);
   Object.assign(ports, { issuer: i.origin, travel: t.origin, documents: d.origin });
   const allowed = [app.origin];
-  cell.issuer = createIssuer({ issuerUrl: i.origin, allowedOrigins: allowed, allowedAudiences: () => [t.origin, d.origin] });
+  cell.issuer = createIssuer({ issuerUrl: i.origin, allowedOrigins: allowed, allowedAudiences: () => [t.origin, d.origin], modelImpl });
   cell.travel = createService({ id: "travel", name: SERVICES.travel.name, catalog: SERVICES.travel.capabilities, resources: travelResources, issuerUrl: i.origin, allowedOrigins: allowed, rateLimit: 1000 });
   cell.docs = createService({ id: "documents", name: SERVICES.documents.name, catalog: SERVICES.documents.capabilities, resources: documentResources, issuerUrl: i.origin, allowedOrigins: allowed, rateLimit: 1000 });
   void state; void publicKey;
