@@ -54,3 +54,12 @@ footer { text-align:center; color:var(--muted); font-size:.85rem; padding:24px 1
 .err { color:var(--bad); }
 @media (max-width:640px) { .topbar nav { display:none; } .sc-head { flex-direction:column; align-items:flex-start; } }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior:auto; } * { transition:none !important; } }
+
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+#ra-log{max-height:380px;margin:12px 0}
+.ra-user,.ra-agent{margin:.4rem 0;padding:.5rem .75rem;border-radius:10px}
+.ra-user{background:color-mix(in srgb,var(--accent,#10b981) 12%,transparent)}
+.ra-agent{background:color-mix(in srgb,#06b6d4 12%,transparent)}
+.ra-tool{margin:.25rem 0 .25rem 1rem;font-size:.9rem}
+.ra-tool pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:220px;overflow:auto}
+#ra-form input{flex:1;min-width:200px}

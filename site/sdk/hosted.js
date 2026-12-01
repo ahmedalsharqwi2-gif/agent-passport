@@ -31,7 +31,7 @@ How to work:
 const dayKey = (now) => new Date(now).toISOString().slice(0, 10);
 
 async function geminiCall(env, body, fetchImpl) {
-  const model = env.GEMINI_MODEL || "gemini-2.5-flash-lite";
+  const model = env.GEMINI_MODEL || "gemini-3.5-flash-lite";
   const r = await fetchImpl(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, { method: "POST", headers: { "content-type": "application/json", "x-goog-api-key": env.GEMINI_API_KEY }, body: JSON.stringify(body) });
   const text = await r.text();
   if (!r.ok) { const err = new Error(`model provider error ${r.status}`); err.status = 502; err.providerStatus = r.status; err.providerBody = text.slice(0, 200); throw err; }
@@ -121,7 +121,7 @@ export function createHosted({ issuerUrl, allowedAudiences, modelImpl, fetchImpl
         const { name, args = {} } = part.functionCall;
         let result;
         try { result = await execTool({ name, args, run, state, env, now: Date.now(), handle }); } catch (e) { result = { ok: false, error: "tool failed: " + String(e.message || e).slice(0, 100) }; }
-        const entry = { t: new Date().toISOString(), tool: name, args, result: JSON.stringify(result).length > 1500 ? { truncated: short(result, 1400) } : result };
+        const entry = { t: new Date().toISOString(), at: state.messages.length, tool: name, args, result: JSON.stringify(result).length > 1500 ? { truncated: short(result, 1400) } : result };
         newTrace.push(entry); state.trace.push(entry);
         results.push({ functionResponse: { name, response: { result } } });
       }
@@ -139,7 +139,7 @@ export function createHosted({ issuerUrl, allowedAudiences, modelImpl, fetchImpl
     const modelReady = !!modelImpl || !!env.GEMINI_API_KEY;
     if (m === "GET" && p === "/api/hosted/status") {
       const u = await db.prepare("SELECT calls FROM llm_usage WHERE day = ?").bind(dayKey(now)).first();
-      return reply({ modelReady, provider: modelImpl ? "test double" : "gemini", model: env.GEMINI_MODEL || "gemini-2.5-flash-lite", callsToday: u?.calls || 0, dailyCap: dayCap(env), perRunCap: MAX_MODEL_CALLS_PER_RUN });
+      return reply({ modelReady, provider: modelImpl ? "test double" : "gemini", model: env.GEMINI_MODEL || "gemini-3.5-flash-lite", callsToday: u?.calls || 0, dailyCap: dayCap(env), perRunCap: MAX_MODEL_CALLS_PER_RUN });
     }
     if (m === "POST" && p === "/api/hosted/runs") {
       if (!modelReady) return reply({ error: "model_unavailable", reason: "no model key is configured on this deployment" }, 503);
@@ -173,7 +173,7 @@ export function createHosted({ issuerUrl, allowedAudiences, modelImpl, fetchImpl
         try { out = await turn({ run, state, userText: msg, env, db, now, handle }); }
         catch (e) {
           await db.prepare("UPDATE hosted_runs SET state = ?, calls = ?, updated = ? WHERE id = ?").bind(JSON.stringify(state), run.calls, new Date(now).toISOString(), run.id).run();
-          return reply({ error: "model_failed", reason: e.message, providerStatus: e.providerStatus || null }, e.status || 502);
+          return reply({ error: "model_failed", reason: e.message, providerStatus: e.providerStatus || null, detail: String(e.providerBody || "").replace(/AIza[\w-]+/g, "[redacted]").slice(0, 200) }, e.status || 502);
         }
         await db.prepare("UPDATE hosted_runs SET state = ?, calls = ?, updated = ? WHERE id = ?").bind(JSON.stringify(state), run.calls, new Date(now).toISOString(), run.id).run();
         return reply({ text: out.text, trace: out.trace, calls: run.calls, model: state.model, stopped: out.stop, pending: state.pending });

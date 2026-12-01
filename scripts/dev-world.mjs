@@ -12,7 +12,7 @@ import { createD1 } from "../tests/helpers/d1.js";
 
 const MIME = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".mjs": "text/javascript", ".css": "text/css", ".json": "application/json", ".svg": "image/svg+xml", ".md": "text/plain", ".hocon": "text/plain" };
 const { privateKey } = await generateKeyPair("EdDSA", { extractable: true });
-const env = { DB: createD1(), ISSUER_PRIVATE_JWK: JSON.stringify(await exportJWK(privateKey)) };
+const env = { DB: createD1(), ISSUER_PRIVATE_JWK: JSON.stringify(await exportJWK(privateKey)), GEMINI_API_KEY: process.env.GEMINI_API_KEY, GEMINI_MODEL: process.env.GEMINI_MODEL, LLM_DAILY_CAP: process.env.LLM_DAILY_CAP };
 const host = "127.0.0.1", APP = `http://${host}:8780`;
 const T = `http://${host}:8781`, D = `http://${host}:8782`;
 const issuer = createIssuer({ issuerUrl: APP, allowedOrigins: [APP], allowedAudiences: () => [T, D] });

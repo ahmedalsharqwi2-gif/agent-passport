@@ -16,7 +16,7 @@
   <a class="skip" href="#main">Skip to content</a>
   <header class="topbar">
     <a class="brand" href="#top"><i></i>AgentPassport</a>
-    <nav aria-label="Sections"><a href="#how">How it works</a> <a href="#explorer">Agents</a> <a href="#playground">Playground</a> <a href="#approvals-section">Approvals</a> <a href="#audit">Audit</a> <a href="#assistant">Assistant</a> <a href="#limits">Limits</a></nav>
+    <nav aria-label="Sections"><a href="#how">How it works</a> <a href="#explorer">Agents</a> <a href="#real-agent">Real agent</a> <a href="#playground">Playground</a> <a href="#approvals-section">Approvals</a> <a href="#audit">Audit</a> <a href="#assistant">Assistant</a> <a href="#limits">Limits</a></nav>
     <button id="theme" class="secondary small" type="button" aria-label="Switch between dark and light theme">Theme</button>
   </header>
   <div class="hero" id="top">
@@ -57,6 +57,18 @@
         <div class="row"><button id="reg-button" type="button">Check manifest</button></div>
         <p id="reg-result" role="status"></p>
       </details>
+    </section>
+
+    <section id="real-agent" aria-labelledby="ra-h">
+      <h2 id="ra-h">Real agent run</h2>
+      <p>A real language model (Google Gemini, key kept on the server) plays a travel agent. It discovers Passport Travel, asks the issuer for credentials and calls the service. It decides what to try. It cannot approve, issue or revoke, and the services decide every request. This is not scripted: the playground below is.</p>
+      <p id="ra-status" class="note" role="status">Checking the model…</p>
+      <div class="row"><button id="ra-start" type="button">Start a real agent run</button></div>
+      <div id="ra-run" hidden>
+        <p class="note">Try: "Find me an EU trip and book trip T-1." The booking needs your approval below. After you approve or reject, press Continue. Revoke it under Credentials and ask for the booking again.</p>
+        <div id="ra-log" class="scroll" aria-live="polite"></div>
+        <form id="ra-form" class="row"><label class="sr-only" for="ra-msg">Message to the agent</label><input id="ra-msg" type="text" maxlength="500" value="Find me an EU trip and book trip T-1."><button type="submit" id="ra-send">Send</button><button type="button" id="ra-continue" class="small">Continue (I decided)</button></form>
+      </div>
     </section>
 
     <section id="playground" aria-labelledby="pg-h">
