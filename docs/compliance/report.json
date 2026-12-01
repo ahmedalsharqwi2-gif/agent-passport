@@ -1,7 +1,7 @@
 {
-  "site": "https://agent-passport-7aa.pages.dev",
-  "checkedAt": "2026-12-01T18:35:53.005Z",
-  "specCommit": "f8a47134ed2ad99158bd6e0f0b864e541b8f709e",
+  "site": "https://passport-documents.pages.dev",
+  "checkedAt": "2026-12-01T23:43:46.096Z",
+  "specCommit": null,
   "passed": 18,
   "total": 18,
   "checks": [
@@ -21,7 +21,7 @@
       "id": "C3",
       "requirement": "manifest lists a network with name, front_man, hocon",
       "ok": true,
-      "evidence": "{\"name\":\"passport\",\"front_man\":\"passport_guide\",\"hocon\":\"./passport.network.json\"}"
+      "evidence": "{\"name\":\"documents\",\"front_man\":\"documents_guide\",\"hocon\":\"./documents.network.json\"}"
     },
     {
       "id": "C4",
@@ -39,7 +39,7 @@
       "id": "C6",
       "requirement": "front agent exists in network",
       "ok": true,
-      "evidence": "passport_guide"
+      "evidence": "documents_guide"
     },
     {
       "id": "C7",
@@ -111,7 +111,7 @@
       "id": "S2",
       "requirement": "official check_partner.mjs passes against the live network URL",
       "ok": true,
-      "evidence": "WARNING: The bridge page at https://agent-passport-7aa.pages.dev/bridge/action-bridge.html redirects to https://agent-passport-7aa.pages.dev/bridge/action-bridge. The runtime follows it. | OK: https://agent-passport-7aa.pages.dev/passport can be called from other sites."
+      "evidence": "WARNING: The bridge page at https://passport-documents.pages.dev/bridge/action-bridge.html redirects to https://passport-documents.pages.dev/bridge/action-bridge. The runtime follows it. | OK: https://passport-documents.pages.dev/documents can be called from other sites."
     }
   ]
 }

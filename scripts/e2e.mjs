@@ -69,7 +69,7 @@ const payload = '<img src=x onerror=alert(1)><script>alert(2)</script>';
 await p.$eval('#reg-json', (e, val) => { e.value = val; }, JSON.stringify({ id: 'evil-agent', name: payload, publicKey: { kty: 'OKP', crv: 'Ed25519', x: '11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo' }, capabilities: [{ name: 'doc.read', scopes: ['<b>x</b>'] }] }));
 await p.$eval('details', (d) => { d.open = true; }); await clickText('Check manifest'); await sleep(300);
 check('manifest check runs, no injected elements', (await p.$$('#explorer-list img, #explorer-list script, #reg-result img')).length === 0);
-await p.$eval('#reg-json', (e) => { e.value = '{"id":"x"}'; }); await clickText('Check manifest'); await sleep(200);
+await p.$eval('#reg-json', (e) => { e.value = '{"id":"x"}'; }); await clickText('Check manifest'); await sleep(800);
 check('invalid manifest rejected', (await p.$eval('#reg-result', (e) => e.textContent)).startsWith('invalid manifest'));
 
 // Theme toggle and axe in both themes
