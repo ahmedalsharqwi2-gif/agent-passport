@@ -1,71 +1,92 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https:; frame-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https: http://127.0.0.1:* http://localhost:*; frame-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
   <title>AgentPassport: who may your AI agent talk to?</title>
-  <meta name="description" content="Open-source trust and authorization layer for AI agents. Scoped credentials, deny-by-default policy, human approval, revocation and audit, running entirely in your browser.">
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 16 16%27%3E%3Crect width=%2716%27 height=%2716%27 rx=%273%27 fill=%27%231d4ed8%27/%3E%3C/svg%3E">
+  <meta name="description" content="Open-source trust and authorization layer for AI agents. Signed, scoped credentials, deny-by-default checks on the service itself, human approval, revocation and a hash-chained audit log.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 16 16%27%3E%3Crect width=%2716%27 height=%2716%27 rx=%273%27 fill=%27%2310b981%27/%3E%3C/svg%3E">
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="assistant.css">
-  <script type="module" src="script.js"></script>
+  <script type="module" src="app.js"></script>
   <script type="module" src="site.js"></script>
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
-  <header class="hero">
-    <p class="eyebrow">Open source · runs in your browser · no server</p>
-    <h1>AgentPassport</h1>
-    <p class="lead">A passport and a border check for AI agents. Agents carry signed, scoped credentials. A deterministic policy engine says yes or no. You approve, limit or revoke. Every decision is logged.</p>
-    <nav aria-label="Sections"><a href="#explorer">Agent explorer</a> <a href="#playground">Playground</a> <a href="#approvals-section">Approvals</a> <a href="#audit">Audit log</a> <a href="#assistant">Ask the assistant</a></nav>
+  <header class="topbar">
+    <a class="brand" href="#top"><i></i>AgentPassport</a>
+    <nav aria-label="Sections"><a href="#how">How it works</a> <a href="#explorer">Agents</a> <a href="#playground">Playground</a> <a href="#approvals-section">Approvals</a> <a href="#audit">Audit</a> <a href="#assistant">Assistant</a> <a href="#limits">Limits</a></nav>
+    <button id="theme" class="secondary small" type="button" aria-label="Switch between dark and light theme">Theme</button>
   </header>
+  <div class="hero" id="top">
+    <p class="eyebrow">Open source · Apache-2.0 · open agentic web</p>
+    <h1>A passport and a border check<br><span class="accent">for AI agents</span></h1>
+    <p class="lead">Agents carry signed, scoped credentials. The service they call checks every request itself, on its own origin, and denies anything not granted. A human approves sensitive access, can revoke it at any time, and every decision is logged.</p>
+    <div id="health" aria-live="polite"></div>
+    <p id="boot-error" class="err" role="alert" hidden></p>
+  </div>
   <main id="main">
-    <section aria-labelledby="how-h">
+    <section id="how" aria-labelledby="how-h">
       <h2 id="how-h">How it works</h2>
-      <ol class="steps">
-        <li><strong>Discover.</strong> Agents publish a manifest with a public key and the capabilities they declare.</li>
-        <li><strong>Credential.</strong> An issuer signs a short-lived Ed25519 credential (JWS) for one agent, one audience and named scopes.</li>
-        <li><strong>Request.</strong> The agent signs each request with its own key. Replays are rejected.</li>
-        <li><strong>Decide.</strong> Policy code, never a language model, checks signature, audience, expiry, revocation, capability and scope. Anything not granted is denied.</li>
-        <li><strong>Consent and audit.</strong> Sensitive capabilities wait for you. Every outcome goes in a hash-chained log.</li>
+      <ol class="flow">
+        <li><strong>Discover.</strong> An agent has its own Ed25519 key, kept non-extractable in this browser's IndexedDB.</li>
+        <li><strong>Credential.</strong> The issuer signs a short-lived JWS bound to that key, to one service and to named scopes.</li>
+        <li><strong>Signed request.</strong> Each call is signed by the agent and bound to the method, URL, body and a one-time id.</li>
+        <li><strong>Service decides.</strong> The service verifies signature, issuer, audience, expiry, revocation, replay, scope and approval. No language model decides.</li>
+        <li><strong>Human and audit.</strong> Sensitive scopes wait for you. Every outcome goes in a hash-chained log you can export and verify.</li>
       </ol>
-      <p class="note">Limits: this demo runs three agents and the gateway in one browser tab with synthetic data. State is not saved and nothing is enforced on a server.</p>
+      <h3>What is enforced where</h3>
+      <div class="scroll"><table class="enforce"><thead><tr><th>Guarantee</th><th>Where it is enforced</th></tr></thead><tbody>
+        <tr><td>Signature, audience, expiry, replay, scope, approval claim</td><td>On the service's own origin (Cloudflare Pages Function), not in your browser</td></tr>
+        <tr><td>Revocation</td><td>The service asks the issuer on every request and fails closed if it cannot reach it</td></tr>
+        <tr><td>Owner actions (approve, revoke)</td><td>The issuer requires a signature from this browser's owner key on each request</td></tr>
+        <tr><td>Agents themselves</td><td>Demo agents run in this tab with synthetic data. A scripted agent plays the injection victim</td></tr>
+      </tbody></table></div>
     </section>
 
     <section id="explorer" aria-labelledby="ex-h">
       <h2 id="ex-h">Agent explorer</h2>
+      <p>Three demo agents. Press a button and the agent signs a real request to a partner service on another origin. The service answers.</p>
       <div id="explorer-list" class="grid"></div>
-      <h3>Register an agent manifest</h3>
-      <p>Paste a manifest as JSON. It is validated against a strict schema and shown as plain text. Registering grants nothing.</p>
-      <label for="reg-json">Manifest JSON</label>
-      <textarea id="reg-json" rows="6" spellcheck="false">{"id":"example-agent","name":"Example agent","publicKey":{"kty":"OKP","crv":"Ed25519","x":"11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo"},"capabilities":[{"name":"doc.read","scopes":["synthetic:reports"]}]}</textarea>
-      <div class="row"><button id="reg-button" type="button">Register manifest</button></div>
-      <p id="reg-result" role="status"></p>
+      <details>
+        <summary>Check an agent manifest</summary>
+        <p>Paste a manifest as JSON. It is validated against a strict schema and shown as text. Checking grants nothing.</p>
+        <label for="reg-json">Manifest JSON</label>
+        <textarea id="reg-json" rows="6" spellcheck="false">{"id":"example-agent","name":"Example agent","publicKey":{"kty":"OKP","crv":"Ed25519","x":"11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo"},"capabilities":[{"name":"doc.read","scopes":["synthetic:reports"]}]}</textarea>
+        <div class="row"><button id="reg-button" type="button">Check manifest</button></div>
+        <p id="reg-result" role="status"></p>
+      </details>
     </section>
 
     <section id="playground" aria-labelledby="pg-h">
-      <h2 id="pg-h">Playground</h2>
-      <p>Each button makes an agent sign and send a real request to the gateway. Try them in order.</p>
-      <div id="play-buttons" class="row"></div>
-      <pre id="play-output" class="out" aria-live="polite" tabindex="0">Nothing run yet.</pre>
+      <h2 id="pg-h">Playground: 13 scenarios</h2>
+      <p>Each scenario makes real signed HTTP calls to the issuer and the partner services. The expected outcome is written first, and PASS means the service did what is expected.</p>
+      <div class="row"><button id="run-all" type="button">Run all 13</button><span id="play-summary" role="status"></span></div>
+      <ol id="scenarios" class="scenarios"></ol>
     </section>
 
     <section id="approvals-section" aria-labelledby="ap-h">
-      <h2 id="ap-h">Approvals</h2>
+      <h2 id="ap-h">Approvals and credentials</h2>
+      <p>This is where a human decides. Ask the Document analyst for <code>synthetic:contracts</code> in the explorer, then approve or reject here.</p>
       <div id="approvals" aria-live="polite"></div>
-      <h3>Revoke or re-issue</h3>
-      <div id="revoke-controls" class="row"></div>
+      <h3>Credentials</h3>
+      <div id="credentials"></div>
     </section>
 
     <section id="audit" aria-labelledby="au-h">
       <h2 id="au-h">Audit log</h2>
-      <div class="scroll"><table><thead><tr><th>#</th><th>Time (UTC)</th><th>Decision</th><th>Details</th></tr></thead><tbody id="audit-body"></tbody></table></div>
+      <p class="note">Each row includes the hash of the previous row. Editing a row breaks the chain for anyone holding an earlier export. It does not stop the database operator from rewriting history before you export, so this is tamper-evident, not tamper-proof.</p>
+      <div class="row wrap"><label for="audit-source">Source</label> <select id="audit-source"><option value="issuer">Issuer</option><option value="travel">Passport Travel</option><option value="documents">Passport Documents</option></select>
+        <button id="export-audit" class="secondary" type="button">Export all (JSON)</button> <button id="verify-audit" class="secondary" type="button">Verify live chains</button> <button id="tamper-audit" class="secondary" type="button">Verify an edited copy</button>
+        <label class="secondary small" for="verify-file">Verify an export file</label><input id="verify-file" type="file" accept="application/json"></div>
+      <p id="verify-out" role="status"></p>
+      <div class="scroll"><table><thead><tr><th>#</th><th>Time (UTC)</th><th>Decision</th><th>Details</th><th>Hash</th></tr></thead><tbody id="audit-body"></tbody></table></div>
     </section>
 
     <section id="assistant" class="assistant" aria-labelledby="assistant-heading">
       <h2 id="assistant-heading">Ask AgentPassport</h2>
-      <p>An optional assistant can list agents and make one request access. It cannot approve, issue or revoke anything, and the policy engine decides every request.</p>
+      <p>An optional assistant can list agents and make one request access. It cannot approve, issue or revoke anything, and the services decide every request.</p>
       <p class="assistant-note">Bring your own model key: your messages and this page's data go to the LLM provider you choose in the settings below. The site pays for no model calls.</p>
       <p id="assistant-status" role="status">Connecting the assistant… If this message stays, the assistant could not load. The rest of the page still works.</p>
       <div id="agent-app">
@@ -76,6 +97,18 @@
         </div>
         <div data-ns-slot="settings"></div>
       </div>
+    </section>
+
+    <section id="limits" aria-labelledby="li-h">
+      <h2 id="li-h">Limits</h2>
+      <ul>
+        <li>All data is synthetic. No real documents, trips or accounts exist.</li>
+        <li>Demo agents run in your tab. The injection scenario uses a scripted agent, not a real model.</li>
+        <li>Keys live in your browser's IndexedDB as non-extractable keys. Clearing site data deletes them.</li>
+        <li>Rate limiting is per isolate and best effort. Free Cloudflare limits apply, so a heavy day can return errors.</li>
+        <li>The audit log is hash-chained, not tamper-proof.</li>
+      </ul>
+      <p><button id="reset-data" class="secondary small" type="button">Delete this browser's keys and cached credentials</button> <span class="mono">Owner session: <span id="session-id">…</span></span></p>
     </section>
   </main>
   <footer>

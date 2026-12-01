@@ -5,7 +5,7 @@
       "name": "passport",
       "front_man": "passport_guide",
       "hocon": "./passport.network.json",
-      "description": "Ask which demo agents may do what, and make one request access. A deterministic policy engine decides.",
+      "description": "Ask which demo agents may do what, and make one request access. The receiving service decides.",
       "tags": ["agentified-website", "agent-trust", "authorization"],
       "sample_queries": [
         "Which agents are registered and what can each do?",
@@ -29,7 +29,7 @@
     "available": false,
     "reason": "This is a static bundle; a public MCP facade requires an application host."
   },
-  "theme": { "primary": "#1d4ed8" },
+  "theme": { "primary": "#047857" },
   "linking": {
     "protocol": "nsdeploy-link/v1",
     "exports": [

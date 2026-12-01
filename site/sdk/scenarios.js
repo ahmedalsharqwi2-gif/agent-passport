@@ -50,6 +50,7 @@ export const SCENARIOS = [
   } },
   { id: 7, title: "Sensitive request awaiting approval", expect: "Issuer returns 202 pending approval; no credential exists, so the service cannot be called", async run(c, n) {
     const r = await c.requestCredential(`sc7-${n}`, "documents", SENS);
+    if (r.body.approvalId) await c.decide(r.body.approvalId, "reject"); // clean up so the dashboard has no stale request
     return { http: r.status, allowed: false, reason: r.body.status || r.body.error, approvalId: r.body.approvalId, steps: [], pass: r.status === 202 && r.body.status === "pending_approval" };
   } },
   { id: 8, title: "Approval (scripted owner)", expect: "After the owner approves, the credential carries an approval claim and the read is allowed", async run(c, n) {

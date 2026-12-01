@@ -10,8 +10,8 @@
   --ns-font: system-ui, sans-serif;
   --ns-bg: #ffffff;
   --ns-fg: #1f2328;
-  --ns-primary: #2563eb;
-  --ns-accent: #2563eb;
+  --ns-primary: #047857;
+  --ns-accent: #047857;
   --ns-border: #d0d7de;
   --ns-panelbg: #ffffff;
   --ns-msgbg: #f6f8fa;
@@ -93,3 +93,5 @@ body > dialog button { margin-right: 8px; }
   .assistant-review dl { grid-template-columns: 1fr; gap: 0; }
   .assistant-review dd { margin-bottom: 8px; }
 }
+#agent-app { color: var(--ns-fg); background: var(--ns-bg); border-radius: 12px; padding: 4px; }
+#agent-app summary, #agent-app details, #agent-app .ns-action-status { color: var(--ns-fg); } #agent-app details { background: var(--ns-panelbg); border-color: var(--ns-border); }
