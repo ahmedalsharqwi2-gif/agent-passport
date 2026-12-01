@@ -4,5 +4,10 @@
   "private": true,
   "type": "module",
   "description": "Trust and authorization layer for AI agent interactions (skeleton)",
-  "scripts": { "test": "node --test tests/*.test.js" }
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  },
+  "dependencies": {
+    "jose": "^5.10.0"
+  }
 }
