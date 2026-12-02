@@ -3,7 +3,7 @@ import json, subprocess, os, sys, wave, struct, math
 import numpy as np
 BASE='/downloads/agentpassport-demo'; R=BASE+'/recordings'; M=BASE+'/work/mg'; C=BASE+'/work/clips'; F=BASE+'/final'; A=BASE+'/audio'
 HERE=os.path.dirname(os.path.abspath(__file__)); FONT=HERE+'/fonts/Inter-SemiBold.ttf'
-D=[12.2,13.4,15.2,15.2,9,12.5,16.5,12.5,11.2]; D0=[12.2,12,0,0,0,0,15,0,0]; ST=[sum(D[:i]) for i in range(9)]; TOTAL=sum(D)
+D=[12.2,13.4,15.2,15.9,7.4,12.5,16.5,14.8,11.2]; D0=[12.2,12,0,0,0,0,15,0,0]; ST=[sum(D[:i]) for i in range(9)]; TOTAL=sum(D)
 SC=json.load(open(HERE+'/script.json')); TM=json.load(open(HERE+'/tts-timing.json'))
 def ff(*a):
     if '--resume' in sys.argv and os.path.exists(a[-1]) and os.path.getmtime(a[-1])>os.path.getmtime('/downloads/agentpassport-demo/voice/v2/clean/m9.wav')+5 and a[-1].endswith('.mp4') and '/clips/' in a[-1]: return
@@ -24,7 +24,7 @@ if '--clips' in sys.argv:
     ff('-i',f'{M}/s6.mp4','-c:v','libx264','-crf','16','-pix_fmt','yuv420p','-r','30',C+'/s6a.mp4')
     open(C+'/s6.txt','w').write(f"file '{C}/s6a.mp4'\nfile '{C}/s6b.mp4'\n"); ff('-f','concat','-safe','0','-i',C+'/s6.txt','-c','copy',C+'/s6.mp4')
     s0=pl['marks']['start']+0.4; te=min(pl['total'],pl['marks']['done']+3.5)
-    dn=pl['marks']['done']; speeds[8]=seg(R+'/security-scenarios.mp4',s0,dn-1.0-s0,8.3,C+'/s8a.mp4'); seg(R+'/security-scenarios.mp4',dn-1.0,4.2,4.2,C+'/s8b.mp4',hold=2)
+    dn=pl['marks']['done']; speeds[8]=seg(R+'/security-scenarios.mp4',s0,dn-1.0-s0,10.6,C+'/s8a.mp4'); seg(R+'/security-scenarios.mp4',dn-1.0,4.2,4.2,C+'/s8b.mp4',hold=2)
     open(C+'/s8.txt','w').write(f"file '{C}/s8a.mp4'\nfile '{C}/s8b.mp4'\n"); ff('-f','concat','-safe','0','-i',C+'/s8.txt','-c','copy',C+'/s8.mp4')
     open(C+'/list.txt','w').write(''.join(f"file '{C}/s{i}.mp4'\n" for i in range(1,10))); ff('-f','concat','-safe','0','-i',C+'/list.txt','-c','copy',C+'/video_clean_raw.mp4')
     json.dump(speeds,open(C+'/speeds.json','w')); print('clips done',speeds)
@@ -40,6 +40,8 @@ for sc in SC:
     i0=sc['id']-1; lens=[len(s['ar'].replace(' ','')) for s in sc['s']]; tot=sum(lens); acc=0; cues=[]
     for l in lens:
         cues.append((VOFF+VD[i0]*acc/tot, VOFF+VD[i0]*(acc+l)/tot)); acc+=l
+    if sc.get('cuts'):
+        e=[0]+sc['cuts']+[VD[i0]]; cues=[(VOFF+e[k],VOFF+e[k+1]) for k in range(len(e)-1)]
     for s,c in zip(sc['s'],cues):
         a=ST[i0]+c[0]; b=ST[i0]+c[1]-0.05; L=s['en']
         ch=[L[:2],L[2:]] if len(L)>2 else [L]; w=[sum(len(x) for x in k) for k in ch]; t=a

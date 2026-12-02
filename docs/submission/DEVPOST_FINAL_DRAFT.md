@@ -71,4 +71,4 @@ New project. First commit 2026-12-01, after the submission period opened on 2026
 JavaScript, jose, WebCrypto, Cloudflare Pages, Pages Functions, D1, Neuro SAN network JSON, the open agentic web browser runtime, a hosted language model behind a server-side key.
 
 ## Video
-File: AgentPassport-FINAL-Ahmed-Voice-Subtitled.mp4. 117.7 s, 1920x1080, burned-in English subtitles, English SRT/VTT and Arabic SRT in docs/video. Narration in the entrant's own voice. Footage is real recordings of the live site; speed-ups are tagged on screen; the provider name is shown as "Real Language Model".
+File: AgentPassport-FINAL-Ahmed-Voice-Subtitled.mp4. 119.1 s, 1920x1080, burned-in English subtitles, English SRT/VTT and Arabic SRT in docs/video. Narration in the entrant's own voice. Footage is real recordings of the live site; speed-ups are tagged on screen; the provider name is shown as "Real Language Model".
