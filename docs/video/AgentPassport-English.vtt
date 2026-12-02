@@ -63,31 +63,31 @@ cryptographically linked audit log.
 If someone edits any record,
 verification detects the change.
 
-00:01:16.350 --> 00:01:22.095
+00:01:17.850 --> 00:01:23.595
 Developers can add AgentPassport
 to their service in a few steps.
 
-00:01:22.185 --> 00:01:29.136
+00:01:23.685 --> 00:01:30.636
 Configure a trusted issuer, define the
 required scopes, and protect your endpoints
 
-00:01:29.176 --> 00:01:31.898
+00:01:30.676 --> 00:01:33.398
 with the verification mechanism.
 
-00:01:32.850 --> 00:01:42.541
+00:01:34.350 --> 00:01:44.041
 We tested thirteen scenarios, including invalid
 signatures, expired credentials, replay attempts,
 
-00:01:42.581 --> 00:01:44.670
+00:01:44.081 --> 00:01:46.170
 and prompt injection.
 
-00:01:45.350 --> 00:01:47.097
+00:01:46.850 --> 00:01:48.597
 AgentPassport.
 
-00:01:47.187 --> 00:01:48.672
+00:01:48.687 --> 00:01:50.172
 Open source.
 
-00:01:48.762 --> 00:01:55.232
+00:01:50.262 --> 00:01:56.732
 Scoped permissions. Verifiable decisions.
 Human control.
 
