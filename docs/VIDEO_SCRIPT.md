@@ -1,23 +1,40 @@
-# Demo video script (target 1:50, window 1:45 to 1:55, hard limit under 2:00)
+# Video script v2 (draft for Ahmed's review)
+Target 112 s. Ahmed narrates in Egyptian Arabic, voice only. English subtitles are burned in. The Arabic below is a DRAFT: change anything you do not say naturally. Do not read it before you are happy with it.
 
-DECISION FOR AHMED (not decided yet): the official rules (section 4) say the video should include the Entrant explaining the Project. They do not say the Entrant must be on camera. Working plan: a screen recording with the narration below read as a voice-over, plus on-screen captions. Ahmed does not appear on camera and does not use video calls. If he does not want to use his own voice, captions only is the fallback, but then the "Entrant explaining" requirement rests on the text being his own words, so he should approve this text. Do not use a synthetic voice and present it as his.
+## 0-10 s  (Screen: home page)
+AR: الـ AI agents بقت بتكلم خدمات حقيقية. بس الخدمة تعرف منين إن الـ agent ده مسموحله يطلب؟ AgentPassport طبقة ثقة مفتوحة المصدر بتحل المشكلة دي.
+EN subtitle: AI agents now call real services. But how does a service know the agent is allowed to ask? AgentPassport is an open trust layer for that.
 
-Other rules: public on YouTube, shows the Project running in a browser, no third-party trademarks, no copyrighted music. No music at all.
+## 10-22 s  (Screen: architecture / manifests)
+AR: الـ agent معاه مفتاحه الخاص. والـ issuer بيوقّع credential قصير لخدمة واحدة وصلاحيات محددة. وكل request بيتوقّع تاني، والخدمة نفسها بتتحقق منه على الدومين بتاعها.
+EN subtitle: The agent holds its own key. An issuer signs a short credential for one service and named scopes. Every request is signed again, and the service checks it on its own origin.
 
-Record the live production site only after: deploy, live e2e pass, and the numbers below match the live page. Do not show model keys. The video has not been recorded.
+## 22-38 s  (Screen: Real agent run, step 1)
+AR: ده موديل لغة حقيقي، مش سيناريو متكتب. لقى خدمة السفر، وبحث عن رحلات أوروبا، واتسمحله. بعدين حاول يحجز، والخدمة رفضت.
+EN subtitle: This is a real language model, not a script. It finds the travel service, searches EU trips, and is allowed. Then it tries to book, and the service denies it.
 
-Narration is 225 words: about 1:36 of speech at 140 words per minute, with the rest of the 1:45 to 1:55 window taken by on-screen actions and short pauses. Time the final cut with a stopwatch. It must land between 1:45 and 1:55, and always under 2:00.
+## 38-52 s  (Screen: approval card, then booking)
+AR: الـ agent طلب مني كمالك. وافقت على رحلة واحدة بس. اتصدر credential جديد ضيق، والحجز تم. والرقم المرجعي تجريبي.
+EN subtitle: The agent asks the owner. I approve one trip only. A new narrow credential is issued and the booking goes through. The reference is synthetic.
 
-| Time | Screen | Narration |
-|---|---|---|
-| 0:00 to 0:12 | Hero, health pills all online | "AI agents now call other agents and services. But how does a service know the caller is allowed to ask? AgentPassport is an open-source trust layer for that." |
-| 0:12 to 0:27 | How it works, "What is enforced where" table | "An agent holds its own key. An issuer signs a short credential for one service and named scopes. Every request is signed again. And the service itself checks it, on its own origin, not just the page." |
-| 0:27 to 0:42 | Explorer: Travel planner trip.search eu, then mena | "Here the travel planner searches EU trips. This is a real call to a separate site, Passport Travel. Allowed. Now it asks for a scope it was not given. Denied, by the service." |
-| 0:42 to 0:55 | Explorer: Untrusted agent | "The untrusted agent has no credential. Same result. The default is no." |
-| 0:55 to 1:15 | Document analyst asks for contracts, Approvals card, Approve, run again | "Reading contracts is sensitive. The request waits for me. I approve it, and the credential now carries my approval. The service checks that claim before it answers." |
-| 1:15 to 1:30 | Credentials table: Revoke, then run again | "I can revoke at any time. The next request fails, because the service asks the issuer on every call." |
-| 1:30 to 1:42 | Playground: Run all 13, 13 of 13 | "The playground runs thirteen real scenarios: bad signature, expired, wrong recipient, replay, revocation, and a prompt injection hidden in a document. Each one is checked against the expected result." |
-| 1:42 to 1:50 | Audit: Verify live chains, then Verify an edited copy | "Every decision goes in a hash-chained audit log. Edit one row, and verification fails. It is tamper-evident, not tamper-proof." |
-| 1:50 to 1:55 | Assistant section | "You can bring your own model key and ask the assistant. It can ask. It cannot approve. The service always decides." |
+## 52-62 s  (Screen: revoke, then denied)
+AR: بعدين عملت revoke. الـ agent جرّب تاني، والخدمة قالتله: الـ credential اتلغى.
+EN subtitle: I revoke the credential. The agent tries again, and the service says: credential revoked.
 
-Check before recording: only claims true on the live site that day, English only, audio clear, on-screen text matches the page.
+## 62-74 s  (Screen: audit chain)
+AR: كل قرار بيتسجل في سجل مترابط بالـ hash. لو غيّرت صف واحد، التحقق بيفشل. ده tamper-evident، مش tamper-proof.
+EN subtitle: Every decision is in a hash-chained audit log. Change one row and verification fails. It is tamper-evident, not tamper-proof.
+
+## 74-90 s  (Screen: terminal, third-party example)
+AR: أي مطوّر يقدر يضيفه لخدمته في حوالي ستين سطر. تثبّت، وتثق في issuer، وتحدد الصلاحية، وتحمي endpoint. والتشغيل بيورّي المنع والسماح وإيقاف التكرار والإلغاء وسلامة السجل.
+EN subtitle: A developer adds it to their own service in about sixty lines. Install, trust an issuer, declare a scope, protect an endpoint. The run shows deny, allow, replay blocked, revoked, and an intact audit chain.
+
+## 90-104 s  (Screen: playground and two partner sites)
+AR: الـ playground بيشغّل تلاتاشر اختبار: توقيع غلط، منتهي، خدمة غلط، تكرار، وprompt injection. وموقعين منفصلين، Travel و Documents، كل واحد بينفّذ القواعد بنفسه.
+EN subtitle: The playground runs thirteen checks: bad signature, expired, wrong audience, replay, and a prompt injection. Two separate sites, Travel and Documents, enforce on their own.
+
+## 104-112 s  (Screen: home page)
+AR: AgentPassport. مفتوح المصدر، مجاني، وكل الـ demo بيانات تجريبية.
+EN subtitle: AgentPassport. Open source, free to run, and every demo uses synthetic data.
+
+Notes: keep each Arabic segment within its time slot, about 2.2 words per second. No brand names are spoken except AgentPassport. The real-model segment may show the model name on screen; Ahmed to decide whether to hide it.

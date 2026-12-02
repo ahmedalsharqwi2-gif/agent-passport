@@ -1,0 +1,65 @@
+[
+ {
+  "start": 0,
+  "end": 10,
+  "screen": "Screen: home page",
+  "en": "AI agents now call real services. But how does a service know the agent is allowed to ask? AgentPassport is an open trust layer for that.",
+  "ar": "الـ AI agents بقت بتكلم خدمات حقيقية. بس الخدمة تعرف منين إن الـ agent ده مسموحله يطلب؟ AgentPassport طبقة ثقة مفتوحة المصدر بتحل المشكلة دي."
+ },
+ {
+  "start": 10,
+  "end": 22,
+  "screen": "Screen: architecture / manifests",
+  "en": "The agent holds its own key. An issuer signs a short credential for one service and named scopes. Every request is signed again, and the service checks it on its own origin.",
+  "ar": "الـ agent معاه مفتاحه الخاص. والـ issuer بيوقّع credential قصير لخدمة واحدة وصلاحيات محددة. وكل request بيتوقّع تاني، والخدمة نفسها بتتحقق منه على الدومين بتاعها."
+ },
+ {
+  "start": 22,
+  "end": 38,
+  "screen": "Screen: Real agent run, step 1",
+  "en": "This is a real language model, not a script. It finds the travel service, searches EU trips, and is allowed. Then it tries to book, and the service denies it.",
+  "ar": "ده موديل لغة حقيقي، مش سيناريو متكتب. لقى خدمة السفر، وبحث عن رحلات أوروبا، واتسمحله. بعدين حاول يحجز، والخدمة رفضت."
+ },
+ {
+  "start": 38,
+  "end": 52,
+  "screen": "Screen: approval card, then booking",
+  "en": "The agent asks the owner. I approve one trip only. A new narrow credential is issued and the booking goes through. The reference is synthetic.",
+  "ar": "الـ agent طلب مني كمالك. وافقت على رحلة واحدة بس. اتصدر credential جديد ضيق، والحجز تم. والرقم المرجعي تجريبي."
+ },
+ {
+  "start": 52,
+  "end": 62,
+  "screen": "Screen: revoke, then denied",
+  "en": "I revoke the credential. The agent tries again, and the service says: credential revoked.",
+  "ar": "بعدين عملت revoke. الـ agent جرّب تاني، والخدمة قالتله: الـ credential اتلغى."
+ },
+ {
+  "start": 62,
+  "end": 74,
+  "screen": "Screen: audit chain",
+  "en": "Every decision is in a hash-chained audit log. Change one row and verification fails. It is tamper-evident, not tamper-proof.",
+  "ar": "كل قرار بيتسجل في سجل مترابط بالـ hash. لو غيّرت صف واحد، التحقق بيفشل. ده tamper-evident، مش tamper-proof."
+ },
+ {
+  "start": 74,
+  "end": 90,
+  "screen": "Screen: terminal, third-party example",
+  "en": "A developer adds it to their own service in about sixty lines. Install, trust an issuer, declare a scope, protect an endpoint. The run shows deny, allow, replay blocked, revoked, and an intact audit chain.",
+  "ar": "أي مطوّر يقدر يضيفه لخدمته في حوالي ستين سطر. تثبّت، وتثق في issuer، وتحدد الصلاحية، وتحمي endpoint. والتشغيل بيورّي المنع والسماح وإيقاف التكرار والإلغاء وسلامة السجل."
+ },
+ {
+  "start": 90,
+  "end": 104,
+  "screen": "Screen: playground and two partner sites",
+  "en": "The playground runs thirteen checks: bad signature, expired, wrong audience, replay, and a prompt injection. Two separate sites, Travel and Documents, enforce on their own.",
+  "ar": "الـ playground بيشغّل تلاتاشر اختبار: توقيع غلط، منتهي، خدمة غلط، تكرار، وprompt injection. وموقعين منفصلين، Travel و Documents، كل واحد بينفّذ القواعد بنفسه."
+ },
+ {
+  "start": 104,
+  "end": 112,
+  "screen": "Screen: home page",
+  "en": "AgentPassport. Open source, free to run, and every demo uses synthetic data.",
+  "ar": "AgentPassport. مفتوح المصدر، مجاني، وكل الـ demo بيانات تجريبية."
+ }
+]

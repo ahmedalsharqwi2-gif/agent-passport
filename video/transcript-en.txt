@@ -1,0 +1,19 @@
+AgentPassport demo transcript (English, matches the burned-in subtitles)
+
+AI agents now call real services. But how does a service know the agent is allowed to ask? AgentPassport is an open trust layer for that.
+
+The agent holds its own key. An issuer signs a short credential for one service and named scopes. Every request is signed again, and the service checks it on its own origin.
+
+This is a real language model, not a script. It finds the travel service, searches EU trips, and is allowed. Then it tries to book, and the service denies it.
+
+The agent asks the owner. I approve one trip only. A new narrow credential is issued and the booking goes through. The reference is synthetic.
+
+I revoke the credential. The agent tries again, and the service says: credential revoked.
+
+Every decision is in a hash-chained audit log. Change one row and verification fails. It is tamper-evident, not tamper-proof.
+
+A developer adds it to their own service in about sixty lines. Install, trust an issuer, declare a scope, protect an endpoint. The run shows deny, allow, replay blocked, revoked, and an intact audit chain.
+
+The playground runs thirteen checks: bad signature, expired, wrong audience, replay, and a prompt injection. Two separate sites, Travel and Documents, enforce on their own.
+
+AgentPassport. Open source, free to run, and every demo uses synthetic data.
