@@ -1,0 +1,8 @@
+no credential at all                         401 DENIED: missing or malformed credential
+public scope after the issuer issued it      200 ALLOWED
+private scope with the public credential     403 DENIED: scope private not granted for note.read
+private scope request                        202 pending_approval
+private scope after the human approved       200 ALLOWED
+same signed request replayed                 409 DENIED: replay: this request id was already used
+private scope after revocation               403 DENIED: credential revoked
+audit chain: 7 rows, intact

@@ -32,7 +32,10 @@ const dayKey = (now) => new Date(now).toISOString().slice(0, 10);
 
 async function geminiCall(env, body, fetchImpl) {
   const model = env.GEMINI_MODEL || "gemini-3.5-flash-lite";
-  const r = await fetchImpl(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, { method: "POST", headers: { "content-type": "application/json", "x-goog-api-key": env.GEMINI_API_KEY }, body: JSON.stringify(body) });
+  const send = () => fetchImpl(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, { method: "POST", headers: { "content-type": "application/json", "x-goog-api-key": env.GEMINI_API_KEY }, body: JSON.stringify(body) });
+  let r = await send();
+  // One retry after a short pause for transient provider errors (rate limit or overload). The retry counts against the same caps.
+  if (r.status === 429 || r.status === 503) { await new Promise((ok) => setTimeout(ok, 1500)); r = await send(); }
   const text = await r.text();
   if (!r.ok) { const err = new Error(`model provider error ${r.status}`); err.status = 502; err.providerStatus = r.status; err.providerBody = text.slice(0, 200); throw err; }
   return { model, response: JSON.parse(text) };

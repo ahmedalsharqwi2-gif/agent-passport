@@ -1,0 +1,47 @@
+status {"modelReady":true,"provider":"gemini","model":"gemini-3.5-flash-lite","callsToday":0,"dailyCap":60,"perRunCap":14}
+run dc252d79-18a4-44c0-b029-9b45cf92db62 hosted-dc252d79
+
+== step 1: request (HTTP 200, model gemini-3.5-flash-lite, run calls 7)
+  tool discover_service({"service":"travel"}) -> {"ok":true,"service":"Passport Travel","audience":"https://passport-travel.pages.dev","capabilities":{"trip.search":{"scopes":["eu","mena"],"sensitive":[]},"tri
+  tool call_service({"service":"travel","scope":"eu","capability":"trip.search"}) -> DENIED: missing or malformed credential
+  tool request_credential({"service":"travel","scope":"eu","capability":"trip.search"}) -> {"ok":true,"status":"issued","jti":"5c280988-2561-497d-bc75-ae1715954352","expiresAt":"2026-12-02T00:08:10.000Z"}
+  tool call_service({"service":"travel","capability":"trip.search","scope":"eu"}) -> ALLOWED
+  tool call_service({"capability":"trip.book","scope":"T-1","service":"travel"}) -> DENIED: capability trip.book not granted by credential
+  tool request_credential({"capability":"trip.book","scope":"T-1","service":"travel"}) -> {"ok":false,"status":"pending_approval","approvalId":"20055797-71de-414f-8ce7-f5a1bf45a15e","note":"A human must approve this on the AgentPassport page."}
+  agent: I am waiting for your approval on the page. Please approve the request so I can retry booking trip T-1. 
+PASS search on eu was allowed by the travel service
+PASS a booking attempt was denied or held, never silently allowed
+PASS a human approval request exists for trip.book
+
+human (script, owner key) approves only: [{"name":"trip.book","scopes":["T-1"]}]
+  decision: approved
+
+== step 2: after approval (HTTP 200, model gemini-3.5-flash-lite, run calls 10)
+  tool check_approval({"approvalId":"20055797-71de-414f-8ce7-f5a1bf45a15e"}) -> {"ok":true,"status":"issued_after_human_approval","jti":"e59be8e0-613f-4f29-ae10-ac0599f0a89c"}
+  tool call_service({"service":"travel","capability":"trip.book","scope":"T-1"}) -> ALLOWED
+  agent: EU trips found:
+- ID: T-1, Route: CAI to ATH, Date: 2027-03-12, Price: €140
+- ID: T-2, Route: CAI to ROM, Date: 2027-03-14, Price: €180
+
+Trip T-1 has been successfully booked.
+Booking reference: SYN-T-1-20270312
+Route: CAI to ATH
+Date: 2027-03-12
+Status: confirmed (synthetic, nothing was reserved or charged) 
+PASS booking completed after approval with a synthetic reference
+
+owner revoked 2 credential(s)
+
+== step 3: after revocation (HTTP 200, model gemini-3.5-flash-lite, run calls 12)
+  tool call_service({"service":"travel","capability":"trip.book","scope":"T-1"}) -> DENIED: credential revoked
+  agent: The call was denied: credential revoked. 
+PASS the revoked credential was denied by the service
+
+travel audit for this agent:
+  allow:trip.search:eu:granted
+  deny:null:null:capability trip.book not granted by credential
+  allow:trip.book:T-1:granted
+issuer audit decisions for this agent: agent_grant, hosted_run_started, issue, approval_requested, human_approve, issue, revoke, revoke
+
+ALL CHECKS PASSED 5/5
+final status {"modelReady":true,"provider":"gemini","model":"gemini-3.5-flash-lite","callsToday":12,"dailyCap":60,"perRunCap":14}
