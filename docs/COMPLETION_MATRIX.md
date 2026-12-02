@@ -17,7 +17,7 @@ DONE means evidence is listed and was run. "Local" means Node 22 or headless Chr
 | 10 | Automated QA | PARTIAL: `npm test` 26/26, eslint clean, e2e 24/24 local, `npm audit` 0 vulnerabilities, secret scan found no secrets. Live UI e2e 24/24 on production (bc7f3b3) at 02:52 Cairo; official compliance script 18/18 on each of the three origins at 02:54 Cairo (SPEC_DIR set). Firefox: page load and mobile layout screenshots only. No real mobile device | local runs, live runs, docs/screenshots/live-firefox-*.png |
 | 11 | Submission materials | PARTIAL: description draft in docs/DEVPOST_DESCRIPTION.md. Not submitted | draft |
 | 12 | Demo video under 2 min | PARTIAL: three 112.9 s renders and subtitles exist (guide voice is synthetic, rehearsal only). Final needs Ahmed's own voice; not uploaded | docs/video/*, final/ |
-| 13 | Commit on dev/v2, PR, redeploy | PARTIAL: production runs bc7f3b3 (deployed from dev/v2). Docs, video pipeline and a UI wording change are on dev/v2 (the default branch); redeploy of the wording change pending Ahmed. PR not opened | git log |
+| 13 | Commit on dev/v2, PR, redeploy | PARTIAL: production runs Pages deployment c95c7f81 (content of 763f8ec) (deployed from dev/v2). Docs, video pipeline and a UI wording change are on dev/v2 (the default branch); redeploy of the wording change pending Ahmed. PR not opened | git log |
 
 ## Known limitations
 - Per-isolate rate limit. Cloudflare free-tier daily limits apply and return errors past them.
