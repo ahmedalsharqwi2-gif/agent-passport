@@ -1,9 +1,9 @@
 {
   "site": "https://passport-documents.pages.dev",
-  "checkedAt": "2026-12-01T23:43:46.096Z",
+  "checkedAt": "2026-12-02T00:52:12.391Z",
   "specCommit": null,
-  "passed": 18,
-  "total": 18,
+  "passed": 16,
+  "total": 16,
   "checks": [
     {
       "id": "C1",
@@ -100,18 +100,6 @@
       "requirement": "BYOK LLM configuration declared, host pays nothing",
       "ok": true,
       "evidence": "{\"direct_byok\":true,\"mock\":false}"
-    },
-    {
-      "id": "S1",
-      "requirement": "official build_network.mjs --check passes (generated files up to date)",
-      "ok": true,
-      "evidence": "WARNING: No \"cruse\" block. The render_cruse tool and generative UI context will be off. | OK: these files are up to date:"
-    },
-    {
-      "id": "S2",
-      "requirement": "official check_partner.mjs passes against the live network URL",
-      "ok": true,
-      "evidence": "WARNING: The bridge page at https://passport-documents.pages.dev/bridge/action-bridge.html redirects to https://passport-documents.pages.dev/bridge/action-bridge. The runtime follows it. | OK: https://passport-documents.pages.dev/documents can be called from other sites."
     }
   ]
 }

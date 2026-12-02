@@ -47,3 +47,10 @@ Scope: the issuer API (`site/sdk/issuer.js`), the two service verifiers (`site/s
 - Scenarios 8 and 9 use a scripted owner decision with the playground's own owner key. Real human approval is the Approvals section.
 - DNS rebinding cannot be checked from a browser. The SDK's SSRF guard checks the URL as written.
 - Not independently audited. No penetration test was run.
+
+## Additions after the real-agent integration (2026-12-02)
+- Shared storage trust boundary: the issuer and both partner services use the same Cloudflare D1 database in this deployment (three Pages projects, one account). The services verify credentials on their own origin and do not trust the issuer's page, but a compromise of the Cloudflare account or the D1 database defeats the audit and revocation records of all three. This is a demo convenience, not an independent-operator setup.
+- Audit chain scope: each row hashes service, sequence, time, event and the previous hash. Anyone with write access to D1 can rewrite the whole chain consistently. It detects edits to a copy and partial edits, not a full rewrite by the storage owner. Called tamper-evident only.
+- Hosted AI agent: a hosted agent calls a real language model with a server-side key. The key lives in an environment secret, never in the repo or logs. The agent key pair and its state are stored in D1. A D1 reader could use that agent identity. Daily cap: 60 model calls per UTC day, then the endpoint refuses. A Cloudflare or model-provider outage returns an error and is retried only for the model call, never for service operations such as booking, approval or revocation.
+- Single-use: a credential is scoped to a capability and scope, for example trip.book on T-1. It is reusable until it expires or is revoked. One-time `jti` applies to each signed request, not to the credential. The product does not claim single-use credentials.
+- Not tested: a second independent operator, a hostile network path, or a manual screen-reader review. Firefox: page load and layout only, interactions were tested in Chrome.

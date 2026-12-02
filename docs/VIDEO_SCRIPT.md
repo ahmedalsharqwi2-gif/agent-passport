@@ -1,4 +1,4 @@
-# Video script v2 (draft for Ahmed's review)
+# Video script v2 (SUPERSEDED: the final script is docs/video/FINAL_SCRIPT.md, 112.9 s, nine scenes)
 Target 112 s. Ahmed narrates in Egyptian Arabic, voice only. English subtitles are burned in. The Arabic below is a DRAFT: change anything you do not say naturally. Do not read it before you are happy with it.
 
 ## 0-10 s  (Screen: home page)
