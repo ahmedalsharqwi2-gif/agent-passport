@@ -201,7 +201,7 @@ async function renderRealAgent(page) {
   const st = $("#ra-status"), log = $("#ra-log");
   const info = await page.c.hostedStatus().catch(() => ({ status: 0, body: {} }));
   if (info.status !== 200 || !info.body.modelReady) { st.textContent = "The real-model agent is not available on this deployment right now (no model key configured or the service is unreachable). Everything else on the page works."; $("#ra-start").disabled = true; return; }
-  st.textContent = `Real language model. Model calls today: ${info.body.callsToday} of ${info.body.dailyCap} (shared cap, per-run cap ${info.body.perRunCap}).`;
+  st.textContent = `Real language model. Model calls today: ${info.body.callsToday} of ${info.body.dailyCap} (shared cap, per-run cap ${info.body.perRunCap}).` + (info.body.callsToday >= info.body.dailyCap ? " The free daily quota is used up. Use your own model key in the assistant below (Bring your own key); the key stays in your browser and is never sent to or stored by this site." : "");
   let runId = (await page.store.get("hostedRun")) || null;
   const draw = async () => {
     log.replaceChildren();

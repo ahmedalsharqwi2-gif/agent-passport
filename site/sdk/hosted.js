@@ -142,7 +142,7 @@ export function createHosted({ issuerUrl, allowedAudiences, modelImpl, fetchImpl
     const modelReady = !!modelImpl || !!env.GEMINI_API_KEY;
     if (m === "GET" && p === "/api/hosted/status") {
       const u = await db.prepare("SELECT calls FROM llm_usage WHERE day = ?").bind(dayKey(now)).first();
-      return reply({ modelReady, provider: modelImpl ? "test double" : "gemini", model: env.GEMINI_MODEL || "gemini-3.5-flash-lite", callsToday: u?.calls || 0, dailyCap: dayCap(env), perRunCap: MAX_MODEL_CALLS_PER_RUN });
+      return reply({ modelReady, callsToday: u?.calls || 0, dailyCap: dayCap(env), perRunCap: MAX_MODEL_CALLS_PER_RUN });
     }
     if (m === "POST" && p === "/api/hosted/runs") {
       if (!modelReady) return reply({ error: "model_unavailable", reason: "no model key is configured on this deployment" }, 503);
@@ -165,7 +165,7 @@ export function createHosted({ issuerUrl, allowedAudiences, modelImpl, fetchImpl
       const run = await db.prepare("SELECT * FROM hosted_runs WHERE id = ? AND session = ?").bind(mm[1], sid).first();
       if (!run) return reply({ error: "not_found" }, 404);
       const state = JSON.parse(run.state);
-      if (m === "GET" && !mm[2]) return reply({ runId: run.id, agentId: run.agent_id, calls: run.calls, model: state.model, messages: state.messages, trace: state.trace, pending: state.pending });
+      if (m === "GET" && !mm[2]) return reply({ runId: run.id, agentId: run.agent_id, calls: run.calls, messages: state.messages, trace: state.trace, pending: state.pending });
       if (m === "POST" && mm[2]) {
         if (!modelReady) return reply({ error: "model_unavailable" }, 503);
         const msg = String(JSON.parse(raw || "{}").message || "").trim().slice(0, 500);
@@ -176,10 +176,11 @@ export function createHosted({ issuerUrl, allowedAudiences, modelImpl, fetchImpl
         try { out = await turn({ run, state, userText: msg, env, db, now, handle }); }
         catch (e) {
           await db.prepare("UPDATE hosted_runs SET state = ?, calls = ?, updated = ? WHERE id = ?").bind(JSON.stringify(state), run.calls, new Date(now).toISOString(), run.id).run();
-          return reply({ error: "model_failed", reason: e.message, providerStatus: e.providerStatus || null, detail: String(e.providerBody || "").replace(/AIza[\w-]+/g, "[redacted]").slice(0, 200) }, e.status || 502);
+          console.error("hosted model failure", e.providerStatus || "", String(e.providerBody || "").replace(/AIza[\w-]+/g, "[redacted]").slice(0, 200));
+          return reply({ error: "model_failed", reason: String(e.message).replace(/model provider error/i, "model service error"), upstreamStatus: e.providerStatus || null }, e.status || 502);
         }
         await db.prepare("UPDATE hosted_runs SET state = ?, calls = ?, updated = ? WHERE id = ?").bind(JSON.stringify(state), run.calls, new Date(now).toISOString(), run.id).run();
-        return reply({ text: out.text, trace: out.trace, calls: run.calls, model: state.model, stopped: out.stop, pending: state.pending });
+        return reply({ text: out.text, trace: out.trace, calls: run.calls, stopped: out.stop, pending: state.pending });
       }
     }
     return reply({ error: "not_found" }, 404);
