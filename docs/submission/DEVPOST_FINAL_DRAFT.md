@@ -23,13 +23,13 @@ AgentPassport is an open agentic website and an open-source SDK for trust and au
 - Two partner services on separate origins, Passport Travel and Passport Documents, verify each request themselves: signature, issuer, audience, expiry, live revocation, replay, scope, and a human-approval claim for sensitive scopes. Anything not granted is denied. A language model is never the final authority.
 - Sensitive scopes wait for a human. The owner approves, narrows or rejects with a signature from a browser key, and can revoke at any time.
 - Every decision goes in a hash-chained audit log per service. You can export it, verify it, and see an edited copy fail.
-The site has an agent explorer, a 13-scenario playground that makes real cross-origin calls (bad signature, expired, wrong recipient, unauthorized scope, replay, approval waiting, approval, rejection, revocation, rejected after revocation, real cross-origin call, prompt injection), an approvals dashboard, and an audit view. An optional assistant lets a visitor use their own model key to make an agent request access. It cannot approve, issue or revoke. A hosted Live AI Agent, driven by a real language model, runs the full flow on the live site: search allowed, booking denied by the service, human approval for one specific trip, a booking with a synthetic reference, revocation, then denial.
+The site has an agent explorer, a 13-scenario playground that makes real cross-origin calls (1 valid signed request, 2 invalid signature, 3 expired request, 4 wrong recipient, 5 unauthorized scope, 6 replay, 7 sensitive request awaiting approval, 8 approval, 9 rejection, 10 revocation, 11 request rejected after revocation, 12 real cross-origin service request, 13 prompt-injection attempt), an approvals dashboard, and an audit view. An optional assistant lets a visitor use their own model key to make an agent request access. It cannot approve, issue or revoke. A hosted Live AI Agent, driven by a real language model, runs the full flow on the live site: search allowed, booking denied by the service, human approval for one specific trip, a booking with a synthetic reference, revocation, then denial.
 
 ### How we built it
 - Open agentic website spec: each of the three sites has `agent-manifest.json`, a network JSON built by the official script, a bridge, and the upstream browser runtime. The host pays for no model calls.
 - Crypto only through the maintained `jose` library and WebCrypto. No hand-rolled primitives.
 - Cloudflare Pages, Pages Functions and D1, all on free plans.
-- Evidence on production (2026-12-02): 26 unit, protocol and scenario tests, 24 live browser checks including axe WCAG A/AA in both themes, 13 of 13 playground scenarios, official compliance script 18/18 on each of the three origins, a real-model lifecycle 5/5, `npm audit` 0 vulnerabilities. A third-party style example (62 lines, 4 files) runs from a clean `npm pack`.
+- Evidence on production (2026-12-02): 26 unit, protocol and scenario tests, 24 live browser checks including axe WCAG A/AA in both themes, 13 of 13 playground scenarios, official compliance script 18/18 on each of the three origins, a real-model lifecycle 5/5, `npm audit` 0 vulnerabilities. A third-party style example (64 lines, 4 files) runs from a clean `npm pack`.
 
 ### Challenges
 A browser cannot protect a service, so the checks had to live on the service's own origin while the agent model stays in the browser. Free-tier limits and the lack of tamper-proof storage are documented in docs/THREAT_MODEL.md.
@@ -52,12 +52,13 @@ Synthetic data only. Demo agents run in your browser tab; the injection scenario
 3. Playground: press "Run all". 13 scenarios call the real services on three separate origins. Scenarios 8 and 9 use a scripted owner decision (labeled).
 4. Audit: "Verify live chains", then "Verify an edited copy" shows a broken chain on an in-memory copy.
 5. The hosted agent shares a daily limit of 60 model calls. When it is used up, the page says so; use "Bring your own key" in the assistant instead. The key stays in your browser.
-6. Developers: examples/third-party (62 lines in 4 files) and docs/SDK.md. Run `npm ci && npm test` (26 tests).
+6. No API key needed: the playground (13 scenarios) and the audit view use no language model, so judges can evaluate the core security functions (signature, expiry, recipient, scope, replay, approval, revocation, audit chain) even when the hosted model quota is used up. Only the hosted agent and the optional assistant use a model.
+7. Developers: examples/third-party (64 lines in 4 files) and docs/SDK.md. The SDK is available from the repository only. It is not published on npm. Run `npm ci && npm test` (26 tests).
 
 ## Links
 - Live site: https://agent-passport-7aa.pages.dev
 - Partner services: https://passport-travel.pages.dev and https://passport-documents.pages.dev
-- Source (public, Apache-2.0): https://github.com/ahmedalsharqwi2-gif/agent-passport (current work on branch dev/v2; default branch master needs the fast-forward below)
+- Source (public, Apache-2.0): https://github.com/ahmedalsharqwi2-gif/agent-passport (default branch master, after the approved fast-forward)
 - Video: [YouTube URL after owner approval and upload]
 
 ## Screenshots
@@ -70,4 +71,4 @@ New project. First commit 2026-12-01, after the submission period opened on 2026
 JavaScript, jose, WebCrypto, Cloudflare Pages, Pages Functions, D1, Neuro SAN network JSON, the open agentic web browser runtime, a hosted language model behind a server-side key.
 
 ## Video
-File: AgentPassport-FINAL-Ahmed-Voice-Subtitled.mp4. 116.2 s, 1920x1080, burned-in English subtitles, English SRT/VTT and Arabic SRT in docs/video. Narration in the entrant's own voice. Footage is real recordings of the live site; speed-ups are tagged on screen; the provider name is shown as "Real Language Model".
+File: AgentPassport-FINAL-Ahmed-Voice-Subtitled.mp4. 117.7 s, 1920x1080, burned-in English subtitles, English SRT/VTT and Arabic SRT in docs/video. Narration in the entrant's own voice. Footage is real recordings of the live site; speed-ups are tagged on screen; the provider name is shown as "Real Language Model".

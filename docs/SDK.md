@@ -13,7 +13,7 @@ The SDK is plain ES modules in `site/sdk/`. It runs unchanged in browsers, Cloud
 | `index.js` | Original in-tab SDK: Registry, Authorizer with consent, AuditLog, RevocationList, SSRF guard. |
 
 ## Protect an endpoint in a few lines
-`examples/minimal-service.mjs` issues a credential, signs a request and verifies it with `verifyHttpRequest`. Run it with `node examples/minimal-service.mjs`. A separate third-party style example (`examples/third-party`, 62 lines in 4 files) was installed from a clean `npm pack` and run; output is in docs/third-party-run.txt. Credentials are scoped to a capability and scope and are reusable until revoked or expired. You supply four things: the issuer JWKS, a revocation check, a one-time-id store and your catalog of capabilities and scopes.
+`examples/minimal-service.mjs` issues a credential, signs a request and verifies it with `verifyHttpRequest`. Run it with `node examples/minimal-service.mjs`. A separate third-party style example (`examples/third-party`, 64 lines in 4 files) was installed from a clean `npm pack` and run; output is in docs/third-party-run.txt. Credentials are scoped to a capability and scope and are reusable until revoked or expired. You supply four things: the issuer JWKS, a revocation check, a one-time-id store and your catalog of capabilities and scopes.
 
 ## Verification order
 parse request and credential, credential signature, issuer, audience and expiry, revocation, holder binding and request signature, method, URL and body binding, replay, capability and scope against the credential and the service catalog, then the human-approval claim for sensitive scopes. Each step is returned in `steps` so a UI can show it.

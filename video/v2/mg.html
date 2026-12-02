@@ -108,7 +108,7 @@ SC.s7=async(D)=>{root.innerHTML='';const data=await (await fetch('mgdata.json'))
  const tm=term.querySelector('#tm');const outl=data.run.trim().split('\n');
  const steps=['01 \u2014 Configure Trusted Issuer','02 \u2014 Define Required Scope','03 \u2014 Verify Agent Request','04 \u2014 Protect Endpoint'];
  const head=$(`<div class="big" style="top:70px;font-size:50px"></div>`),sub=$(`<div class="big" style="top:150px;font-size:24px;color:var(--mu)">Real source from examples/third-party in the repository. Runs locally; not published to a package registry.</div>`);
- const final=$(`<div class="chip" style="left:560px;top:930px;font-size:36px;border-color:var(--em)">Built for Independent Services</div>`);
+ const final=$(`<div class="chip" style="left:560px;top:192px;font-size:28px;border-color:var(--em)">Built for Independent Services</div>`);
  root.append(head,sub,cb,term,final);
  return(t)=>{const T=D-3.2,seg=(T-1.0)/4;const si=clamp(Math.floor((t-1.0)/seg),0,3);const act=t<1.0?-1:si+1;
   head.textContent=t<.5?'':(t>=T?'Verify. Deny by default. Audit.':steps[si]);fade(head,t,.2,.6);fade(sub,t,.4,.9);fade(cb,t,.2,.7);fade(term,t,.4,.9);

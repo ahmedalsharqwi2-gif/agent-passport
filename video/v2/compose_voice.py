@@ -3,7 +3,7 @@ import json, subprocess, os, sys, wave, struct, math
 import numpy as np
 BASE='/downloads/agentpassport-demo'; R=BASE+'/recordings'; M=BASE+'/work/mg'; C=BASE+'/work/clips'; F=BASE+'/final'; A=BASE+'/audio'
 HERE=os.path.dirname(os.path.abspath(__file__)); FONT=HERE+'/fonts/Inter-SemiBold.ttf'
-D=[12.2,13.4,15.2,15.2,9,11,16.5,12.5,11.2]; D0=[12.2,12,0,0,0,0,15,0,0]; ST=[sum(D[:i]) for i in range(9)]; TOTAL=sum(D)
+D=[12.2,13.4,15.2,15.2,9,12.5,16.5,12.5,11.2]; D0=[12.2,12,0,0,0,0,15,0,0]; ST=[sum(D[:i]) for i in range(9)]; TOTAL=sum(D)
 SC=json.load(open(HERE+'/script.json')); TM=json.load(open(HERE+'/tts-timing.json'))
 def ff(*a):
     if '--resume' in sys.argv and os.path.exists(a[-1]) and os.path.getmtime(a[-1])>os.path.getmtime('/downloads/agentpassport-demo/voice/v2/clean/m9.wav')+5 and a[-1].endswith('.mp4') and '/clips/' in a[-1]: return
@@ -20,7 +20,7 @@ if '--clips' in sys.argv:
     speeds[3]=seg(real,ra['s3'],ra['s4']-ra['s3'],D[2],C+'/s3.mp4',hold=4)
     speeds[4]=seg(real,ra['s4'],ra['s5']-ra['s4'],D[3],C+'/s4.mp4',hold=4)
     speeds[5]=seg(real,ra['s5'],ra['end']-ra['s5'],D[4],C+'/s5.mp4',hold=4)
-    speeds[6]=seg(R+'/audit-verification.mp4',0.7,10.8,6.0,C+'/s6b.mp4',hold=1)
+    speeds[6]=seg(R+'/audit-verification.mp4',0.7,10.8,4.3,C+'/s6b.mp4',hold=1)
     ff('-i',f'{M}/s6.mp4','-c:v','libx264','-crf','16','-pix_fmt','yuv420p','-r','30',C+'/s6a.mp4')
     open(C+'/s6.txt','w').write(f"file '{C}/s6a.mp4'\nfile '{C}/s6b.mp4'\n"); ff('-f','concat','-safe','0','-i',C+'/s6.txt','-c','copy',C+'/s6.mp4')
     s0=pl['marks']['start']+0.4; te=min(pl['total'],pl['marks']['done']+3.5)
@@ -84,7 +84,7 @@ for ev,t in (('ok',13.2),('deny',17.0)):
 sp=speeds['4']; c=comp(4,21.4,ra['s4'],sp); tone(fx,c,880,880,.12,.25); tone(fx,c+.15,1100,1100,.18,.25)
 c=comp(4,26.2,ra['s4'],sp); chime(fx,c,784,.25); c=comp(4,34.6,ra['s4'],sp); chime(fx,c,1175,.38); tone(fx,c+.3,1568,1568,.5,.2)
 sp=speeds['5']; c=comp(5,39.2,ra['s5'],sp); tone(fx,c,600,200,.5,.35,'saw'); c=comp(5,50.0,ra['s5'],sp); thud(fx,c,.45)
-s=ST[5]; [click(fx,s+.4+i*.28,.3) for i in range(7)]; alert(fx,s+2.8)
+s=ST[5]; [click(fx,s+.4+i*.28,.3) for i in range(7)]; alert(fx,s+6.0)
 s=ST[6]; [click(fx,s+1.0+i*.11,.14,.012) for i in range(40)]; [tone(fx,s+1.0+i*(15-3.2-1)/4,900,900,.08,.2) for i in range(1,4)]; [click(fx,s+D[6]-9.5+i*.7,.2) for i in range(8)]; chime(fx,s+D[6]-2.3,880,.3)
 s=ST[7]; [tone(fx,s+.5+i*.55,500+i*45,500+i*45,.1,.2) for i in range(int((D[7]-2)/.55))]; chime(fx,s+D[7]-1.5,1046,.35)
 s=ST[8]; chime(fx,s+.3,659,.25); chime(fx,s+2.0,988,.18); tone(fx,s+.2,55,55,3.0,.3)

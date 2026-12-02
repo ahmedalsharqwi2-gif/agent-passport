@@ -4,7 +4,7 @@
 - Service-side credential verification on three independent Cloudflare Pages origins (issuer, travel, documents).
 - Hosted real-language-model agent with human approval, scoped credentials, revocation, and a hash-chained audit log.
 - 13-scenario playground (scenarios 8 and 9 use a scripted owner decision, labeled), audit export and verify.
-- SDK, third-party example (62 lines, 4 files, run from a clean `npm pack` install), threat model, security policy.
+- SDK, third-party example (64 lines, 4 files, run from a clean `npm pack` install), threat model, security policy.
 - Demo video source (video/v2) and documentation (docs/video).
 
 ## Evidence

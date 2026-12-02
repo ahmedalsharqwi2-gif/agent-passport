@@ -4,7 +4,7 @@ import { createService } from "agent-passport/service";
 import { createD1 } from "agent-passport/node-d1";
 import { ISSUER, SERVICE, CATALOG, NOTES } from "./config.mjs";
 
-const DB = createD1();   // nonces (replay) and the audit chain. Use Cloudflare D1 or your own SQL database in production.
+const DB = createD1();   // nonces (replay) and the audit chain. Use a durable SQL database in production.
 const handle = createService({
   id: "notes", name: "Acme Notes", catalog: CATALOG, issuerUrl: ISSUER, allowedOrigins: [],
   resources: { "note.read": (scope) => NOTES[scope] ?? [] },

@@ -22,7 +22,7 @@ The site has an agent explorer, a 13-scenario playground that makes real cross-o
 - Open agentic website spec: each of the three sites has `agent-manifest.json`, a network JSON built by the official script, a bridge, and the upstream browser runtime. The host pays for no model calls.
 - Crypto only through the maintained `jose` library and WebCrypto. No hand-rolled primitives.
 - Cloudflare Pages, Pages Functions and D1, all on free plans.
-- Evidence on production (2026-12-02): 26 unit, protocol and scenario tests, 24 live browser checks including axe WCAG A/AA in both themes, 13 of 13 playground scenarios, official compliance script 18/18 on each of the three origins, a real-model lifecycle 5/5, `npm audit` 0 vulnerabilities. A third-party style example (62 lines, 4 files) runs from a clean `npm pack`.
+- Evidence on production (2026-12-02): 26 unit, protocol and scenario tests, 24 live browser checks including axe WCAG A/AA in both themes, 13 of 13 playground scenarios, official compliance script 18/18 on each of the three origins, a real-model lifecycle 5/5, `npm audit` 0 vulnerabilities. A third-party style example (64 lines, 4 files) runs from a clean `npm pack`.
 
 ## Challenges
 A browser cannot protect a service, so the checks had to live on the service's own origin while the agent model stays in the browser. Free-tier limits and the lack of tamper-proof storage are documented in docs/THREAT_MODEL.md.
