@@ -10,7 +10,7 @@ const logs = []; p.on('console', (m) => { if (['error'].includes(m.type()) && !/
 await p.goto(BASE, { waitUntil: 'load' });
 const waitFor = async (fn, ms = 40000) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { if (await p.evaluate(fn).catch(() => false)) return true; await sleep(250); } return false; };
 const click = async (sel, text) => { const hs = await p.$$(sel); for (const h of hs) { if (!text || (await h.evaluate((e) => e.textContent)).includes(text)) { await h.click(); return true; } } return false; };
-check('model is ready', await waitFor(() => /Model: gemini/.test(document.querySelector('#ra-status')?.textContent || '') && !document.querySelector('#ra-start').disabled), (await p.$eval('#ra-status', (e) => e.textContent)).slice(0, 120));
+check('model is ready', await waitFor(() => /Real language model/.test(document.querySelector('#ra-status')?.textContent || '') && !document.querySelector('#ra-start').disabled), (await p.$eval('#ra-status', (e) => e.textContent)).slice(0, 120));
 await p.click('#ra-start'); check('run area shown', await waitFor(() => !document.querySelector('#ra-run').hidden));
 await p.click('#ra-send'); check('agent answered step 1', await waitFor(() => document.querySelectorAll('.ra-agent').length === 1 && !document.querySelector('#ra-send').disabled, 60000));
 const t1 = await p.$$eval('.ra-tool summary', (x) => x.map((e) => e.textContent));

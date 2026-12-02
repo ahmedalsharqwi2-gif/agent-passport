@@ -201,7 +201,7 @@ async function renderRealAgent(page) {
   const st = $("#ra-status"), log = $("#ra-log");
   const info = await page.c.hostedStatus().catch(() => ({ status: 0, body: {} }));
   if (info.status !== 200 || !info.body.modelReady) { st.textContent = "The real-model agent is not available on this deployment right now (no model key configured or the service is unreachable). Everything else on the page works."; $("#ra-start").disabled = true; return; }
-  st.textContent = `Model: ${info.body.provider} ${info.body.model}. Model calls today: ${info.body.callsToday} of ${info.body.dailyCap} (shared cap, per-run cap ${info.body.perRunCap}).`;
+  st.textContent = `Real language model. Model calls today: ${info.body.callsToday} of ${info.body.dailyCap} (shared cap, per-run cap ${info.body.perRunCap}).`;
   let runId = (await page.store.get("hostedRun")) || null;
   const draw = async () => {
     log.replaceChildren();
@@ -213,7 +213,7 @@ async function renderRealAgent(page) {
     for (const [mi, m] of r.body.messages.entries()) {
       if (m.role === "user") { log.append(h("p", { class: "ra-user" }, h("strong", {}, "You: "), m.text)); continue; }
       for (const t of trace.filter((x) => x.at === mi)) log.append(h("details", { class: "ra-tool" }, h("summary", {}, `${t.tool}(${Object.entries(t.args || {}).map(([k, v]) => `${k}: ${v}`).join(", ")}) → ${t.result.allowed === true ? "ALLOWED" : t.result.allowed === false ? "DENIED" : (t.result.status || (t.result.ok ? "ok" : "error"))}`), h("pre", { class: "mono" }, JSON.stringify(t.result, null, 2))));
-      log.append(h("p", { class: "ra-agent" }, h("strong", {}, `Agent (${r.body.model || "model"}): `), m.text));
+      log.append(h("p", { class: "ra-agent" }, h("strong", {}, "Live AI Agent: "), m.text));
     }
     log.scrollTop = log.scrollHeight;
     const pend = r.body.pending || [];
@@ -223,7 +223,7 @@ async function renderRealAgent(page) {
     $("#ra-send").disabled = true; $("#ra-continue").disabled = true; st.textContent = "The agent is working…";
     const r = await page.c.hostedStep(runId, text);
     if (r.status !== 200) st.textContent = `The agent could not answer: ${r.body.reason || r.body.error || r.status}`;
-    else st.textContent = `Model: ${r.body.model}. Calls in this run: ${r.body.calls}.`;
+    else st.textContent = `Real language model. Calls in this run: ${r.body.calls}.`;
     $("#ra-send").disabled = false; $("#ra-continue").disabled = false;
     await draw(); page.changed();
   };
