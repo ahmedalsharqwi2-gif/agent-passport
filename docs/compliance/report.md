@@ -1,7 +1,7 @@
 # Production compliance report
 
 Site: https://agent-passport-7aa.pages.dev
-Checked: 2026-12-02T00:54:29.888Z
+Checked: 2026-12-02T19:00:22.619Z
 Spec commit: n/a
 Result: 18/18 checks passed
 
