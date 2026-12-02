@@ -1,4 +1,3 @@
-/* global console */
 // Minimal integration: protect one endpoint with AgentPassport. Run `node examples/minimal-service.mjs` from the repo root.
 // A real deployment fetches the issuer's JWKS and revocation status over HTTPS. This demo wires an in-process issuer key.
 import { generateKeyPair, exportJWK } from "jose";

@@ -147,7 +147,7 @@ test("a service denies when the issuer is unreachable (fails closed)", async () 
   const { createService } = await import("../site/sdk/service.js");
   const { SERVICES } = await import("../site/sdk/catalog.js");
   const { travelResources } = await import("../site/sdk/resources.js");
-  const { createD1 } = await import("./helpers/d1.js");
+  const { createD1 } = await import("../site/sdk/node-d1.js");
   const h = createService({ id: "travel", name: "t", catalog: SERVICES.travel.capabilities, resources: travelResources, issuerUrl: "http://127.0.0.1:1", allowedOrigins: [] });
   const r = await h(new Request("http://127.0.0.1:9/api/invoke", { method: "POST", headers: { authorization: "AgentPassport abc.def.ghi" }, body: "{}" }), { DB: createD1() });
   assert.ok(r.status >= 400);

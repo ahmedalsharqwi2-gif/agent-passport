@@ -5,7 +5,7 @@ import { createIssuer } from "../../site/sdk/issuer.js";
 import { createService } from "../../site/sdk/service.js";
 import { SERVICES } from "../../site/sdk/catalog.js";
 import { travelResources, documentResources } from "../../site/sdk/resources.js";
-import { createD1 } from "./d1.js";
+import { createD1 } from "../../site/sdk/node-d1.js";
 
 function listen(handler, env) {
   return new Promise((resolve) => {

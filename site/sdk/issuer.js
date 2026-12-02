@@ -8,7 +8,7 @@ import { json, corsHeaders, RateLimiter, clientKey, parseBody, appendAudit, read
 
 const ID = /^[A-Za-z0-9_-]{8,64}$/;
 
-export function createIssuer({ issuerUrl, allowedOrigins = [], allowedAudiences, rateLimit = 120, modelImpl }) {
+export function createIssuer({ issuerUrl, allowedOrigins = [], allowedAudiences, rateLimit = 120, modelImpl, catalog = ALL_CAPABILITIES }) {
   const limiter = new RateLimiter(rateLimit);
   let keyCache = null;
 
@@ -40,13 +40,13 @@ export function createIssuer({ issuerUrl, allowedOrigins = [], allowedAudiences,
   function validateCaps(caps) {
     if (!Array.isArray(caps) || caps.length < 1 || caps.length > 5) return "capabilities must be a list of 1 to 5";
     for (const c of caps) {
-      const def = ALL_CAPABILITIES[c?.name];
+      const def = catalog[c?.name];
       if (!def) return `unknown capability ${String(c?.name).slice(0, 40)}`;
       if (!Array.isArray(c.scopes) || c.scopes.length < 1 || c.scopes.some((s) => !def.scopes.includes(s))) return `scope not offered for ${c.name}`;
     }
     return null;
   }
-  const sensitive = (caps) => caps.some((c) => ALL_CAPABILITIES[c.name].sensitive.some((s) => c.scopes.includes(s)));
+  const sensitive = (caps) => caps.some((c) => catalog[c.name].sensitive.some((s) => c.scopes.includes(s)));
   const validAgentJwk = (j) => j && j.kty === "OKP" && j.crv === "Ed25519" && typeof j.x === "string" && j.x.length === 43 && j.d === undefined;
 
   async function issue(env, db, { session, agentJwk, audience, caps, ttl, approval, subject, now }) {

@@ -1,0 +1,9 @@
+{
+  "name": "acme-notes-service",
+  "version": "1.0.0",
+  "type": "module",
+  "private": true,
+  "description": "A third-party service protected by AgentPassport",
+  "dependencies": { "agent-passport": "*" },
+  "scripts": { "issuer": "node local-issuer.mjs", "service": "node server.mjs", "demo": "node agent.mjs" }
+}

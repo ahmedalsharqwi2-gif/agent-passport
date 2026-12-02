@@ -8,7 +8,7 @@ import { createIssuer } from "../site/sdk/issuer.js";
 import { createService } from "../site/sdk/service.js";
 import { SERVICES } from "../site/sdk/catalog.js";
 import { travelResources, documentResources } from "../site/sdk/resources.js";
-import { createD1 } from "../tests/helpers/d1.js";
+import { createD1 } from "../site/sdk/node-d1.js";
 
 const MIME = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".mjs": "text/javascript", ".css": "text/css", ".json": "application/json", ".svg": "image/svg+xml", ".md": "text/plain", ".hocon": "text/plain" };
 const { privateKey } = await generateKeyPair("EdDSA", { extractable: true });
