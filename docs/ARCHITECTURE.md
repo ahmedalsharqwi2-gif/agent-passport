@@ -24,3 +24,9 @@ Each of the three sites has `agent-manifest.json`, a network JSON built by the o
 
 ## Deployment
 Cloudflare Pages (free), Pages Functions, D1. Static files are free and unlimited. Functions and D1 share daily free limits, so heavy use returns errors until the reset. No paid plan is used.
+
+## Hosted demo agent
+A hosted agent runs a real language model behind a server-side key held as a Pages secret. It signs requests with its own key like any agent, so the services decide, not the model. Its key pair and state live in D1. Model calls are capped at 60 per UTC day. Model calls are retried on provider errors; service operations (booking, approval, revocation) are never retried.
+
+## Trust boundary
+The issuer and both services use one D1 database in this deployment. Services still verify signatures and ask the issuer for revocation on their own origin, but they share storage with the issuer. Independent operators would use separate storage.

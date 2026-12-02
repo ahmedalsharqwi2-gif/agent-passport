@@ -5,7 +5,7 @@ DONE means evidence is listed and was run. "Local" means Node 22 or headless Chr
 | Phase | Requirement | Status | Evidence |
 |---|---|---|---|
 | 1 | Audit and baseline | DONE | docs/compliance/report.md (earlier version) |
-| 2 | Official spec compliance on the live site | DONE live: 18/18 on all three sites | scripts/compliance.mjs, docs/compliance/report.{md,json} |
+| 2 | Official spec compliance on the live site | DONE live: 18/18 on all three sites (rerun on 983804e) | scripts/compliance.mjs, docs/compliance/report.{md,json} |
 | 3 | Real cross-origin interoperability | DONE locally: issuer, travel and documents on three origins, 13 scenarios pass. Partner sites pass the official `build_network.mjs` and `check_partner.mjs`. Live e2e 24/24 | tests/scenarios.test.js, tests/protocol.test.js, check_partner output |
 | 3 | Peer wiring of partner networks into the assistant | PARTIAL: partners are deployed and services verify on their own origins (live e2e). Peer wiring in the assistant was not re-checked this pass | live e2e |
 | 4 | Service-side enforcement, rate limit, SECURITY.md, THREAT_MODEL.md | DONE locally. Rate limit is per isolate, best effort | docs/THREAT_MODEL.md, SECURITY.md, tests |
@@ -14,7 +14,7 @@ DONE means evidence is listed and was run. "Local" means Node 22 or headless Chr
 | 7 | 13-scenario playground | DONE locally and live 13 of 13 (scenarios 8 and 9 use a scripted owner decision, labeled) | tests/scenarios.test.js, e2e |
 | 8 | Developer SDK, docs, minimal integration example | DONE locally. Not published to any registry | docs/SDK.md, examples/minimal-service.mjs (run) |
 | 9 | Assistant runtime verification with a real provider | DONE live: 13-step lifecycle with a real language model against production, 5/5 (search allowed, booking denied, human approval, booking, revoke, denied). Daily cap 60 calls. Billing status of the key unconfirmed | docs/compliance/live-real-lifecycle.txt |
-| 10 | Automated QA | PARTIAL: `npm test` 22/22, eslint clean, e2e 24/24 local, `npm audit` 0 vulnerabilities, secret scan found no secrets. Live UI e2e 24/24 on production (983804e) at 02:52 Cairo; official compliance script 16/16 on each of the three origins (run without the spec directory, so 2 spec-file checks skipped; earlier 18/18 with it at 3804f00). Firefox: page load and mobile layout screenshots only. No real mobile device | local runs, live runs, docs/screenshots/live-firefox-*.png |
+| 10 | Automated QA | PARTIAL: `npm test` 22/22, eslint clean, e2e 24/24 local, `npm audit` 0 vulnerabilities, secret scan found no secrets. Live UI e2e 24/24 on production (983804e) at 02:52 Cairo; official compliance script 18/18 on each of the three origins at 02:54 Cairo (SPEC_DIR set). Firefox: page load and mobile layout screenshots only. No real mobile device | local runs, live runs, docs/screenshots/live-firefox-*.png |
 | 11 | Submission materials | PARTIAL: description draft in docs/DEVPOST_DESCRIPTION.md. Not submitted | draft |
 | 12 | Demo video under 2 min | PARTIAL: three 112.9 s renders and subtitles exist (guide voice is synthetic, rehearsal only). Final needs Ahmed's own voice; not uploaded | docs/video/*, final/ |
 | 13 | Commit on dev/v2, PR, redeploy | PARTIAL: production runs 983804e (deployed from dev/v2). Video and docs commits are bundled, not pushed. PR not opened | git log |

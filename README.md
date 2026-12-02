@@ -2,7 +2,7 @@
 
 Open-source trust and authorization layer for AI agents, built as an open agentic website for the Open Agentic Web Challenge. Agents carry signed, scoped credentials. The service they call verifies every request on its own origin and denies anything not granted. A human approves sensitive access and can revoke it. Every decision is logged in a hash-chained audit log.
 
-Live: https://agent-passport-7aa.pages.dev (Cloudflare Pages free tier). Production currently serves the earlier in-tab version until the V2 deploy is promoted. Status and evidence: docs/COMPLETION_MATRIX.md.
+Live: https://agent-passport-7aa.pages.dev (Cloudflare Pages free tier). Production serves the V2 build (983804e). Status and evidence: docs/COMPLETION_MATRIX.md. Demo video: docs/video.
 
 ## Architecture
 Three independently deployed origins:
@@ -32,9 +32,11 @@ node examples/minimal-service.mjs # protect one endpoint
 Nothing here publishes to an external package registry.
 
 ## Honest limits
-- All data is synthetic. Demo agents run in your browser tab. The injection scenario uses a scripted agent.
+- All data is synthetic and nothing is really booked or paid. Demo agents run in your browser tab. The injection scenario and the owner decisions in scenarios 8 and 9 are scripted and labeled. A separate hosted demo agent uses a real language model (server-side key, 60 calls per day).
+- A credential is scoped to one capability and scope (for example trip.book on trip T-1). It is reusable until it expires or is revoked, so it is not single-use.
+- The three services share one D1 database in this deployment. See docs/THREAT_MODEL.md.
 - Rate limiting is per isolate and best effort. Free-tier limits apply.
-- The audit log is tamper-evident, not tamper-proof.
+- The audit log is tamper-evident (it detects edits to a copy), not tamper-proof.
 - Not independently audited. See SECURITY.md and docs/THREAT_MODEL.md.
 
 Docs: docs/COMPETITION_COMPLIANCE.md, docs/ARCHITECTURE.md, docs/SDK.md. License: Apache-2.0.

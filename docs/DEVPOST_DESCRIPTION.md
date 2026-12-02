@@ -1,6 +1,6 @@
 # Devpost description (draft, not submitted)
 
-Draft. Do not publish claims that are not true on the live site on the day of submission. Update the bracketed items after deployment and re-run the e2e checks against the live URL.
+Draft, not submitted. Re-run the live checks on the day of submission and do not publish a claim that is not true on the live site.
 
 ## Tagline
 A passport and border check for AI agents. Services verify every request themselves.
@@ -16,13 +16,13 @@ AgentPassport is an open agentic website and an open-source SDK for trust and au
 - Two partner services on separate origins, Passport Travel and Passport Documents, verify each request themselves: signature, issuer, audience, expiry, live revocation, replay, scope, and a human-approval claim for sensitive scopes. Anything not granted is denied. A language model is never the final authority.
 - Sensitive scopes wait for a human. The owner approves, narrows or rejects with a signature from a browser key, and can revoke at any time.
 - Every decision goes in a hash-chained audit log per service. You can export it, verify it, and see an edited copy fail.
-The site has an agent explorer, a 13-scenario playground that makes real cross-origin calls (bad signature, expired, wrong recipient, unauthorized scope, replay, approval waiting, approval, rejection, revocation, rejected after revocation, real cross-origin call, prompt injection), an approvals dashboard, and an audit view. An optional assistant lets a visitor use their own model key to make an agent request access. It cannot approve, issue or revoke.
+The site has an agent explorer, a 13-scenario playground that makes real cross-origin calls (bad signature, expired, wrong recipient, unauthorized scope, replay, approval waiting, approval, rejection, revocation, rejected after revocation, real cross-origin call, prompt injection), an approvals dashboard, and an audit view. An optional assistant lets a visitor use their own model key to make an agent request access. It cannot approve, issue or revoke. A hosted Live AI Agent, driven by a real language model, runs the full flow on the live site: search allowed, booking denied by the service, human approval for one specific trip, a booking with a synthetic reference, revocation, then denial.
 
 ## How we built it
 - Open agentic website spec: each of the three sites has `agent-manifest.json`, a network JSON built by the official script, a bridge, and the upstream browser runtime. The host pays for no model calls.
 - Crypto only through the maintained `jose` library and WebCrypto. No hand-rolled primitives.
 - Cloudflare Pages, Pages Functions and D1, all on free plans.
-- [Update with live numbers after deployment.] Local evidence: 22 unit, protocol and scenario tests, 24 browser checks including axe WCAG A/AA in both themes, `npm audit` 0 vulnerabilities.
+- Evidence on production (2026-12-02): 26 unit, protocol and scenario tests, 24 live browser checks including axe WCAG A/AA in both themes, 13 of 13 playground scenarios, official compliance script 18/18 on each of the three origins, a real-model lifecycle 5/5, `npm audit` 0 vulnerabilities. A third-party style example (62 lines, 4 files) runs from a clean `npm pack`.
 
 ## Challenges
 A browser cannot protect a service, so the checks had to live on the service's own origin while the agent model stays in the browser. Free-tier limits and the lack of tamper-proof storage are documented in docs/THREAT_MODEL.md.
@@ -37,10 +37,10 @@ Keeping the decision in plain code, and keeping the LLM out of approval, makes t
 Signed revocation lists, a published SDK package, hardware-backed owner keys and key recovery.
 
 ## Limits (stated plainly)
-Synthetic data only. Demo agents run in your browser tab and the injection scenario uses a scripted agent. Rate limiting is best effort and the audit log is tamper-evident, not tamper-proof. Not independently audited.
+Synthetic data only. Demo agents run in your browser tab; the injection scenario and the owner decisions in scenarios 8 and 9 are scripted and labeled. Credentials are reusable until revoked. The three services share one database in this deployment. The hosted agent is capped at 60 model calls per day. Rate limiting is best effort and the audit log is tamper-evident, not tamper-proof. Not independently audited.
 
 ## Links
-- Live site: [URL after deployment]
+- Live site: https://agent-passport-7aa.pages.dev
 - Source: https://github.com/ahmedalsharqwi2-gif/agent-passport
 - Video: [YouTube URL, under 2 minutes]
 

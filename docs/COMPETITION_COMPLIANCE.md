@@ -5,7 +5,7 @@ Sources (read 2026-12-01):
 - Spec repo: https://github.com/cognizant-ai-labs/agentic-web (README, `docs/worldwide_agentic_web_mvp_spec.md`, MVP Profile 0.3, 18 Nov 2026)
 
 The spec repo says it changes often. Re-pull it and re-read the rules before submitting.
-Status column: TODO means not built yet. Nothing here is claimed as done unless marked DONE with evidence.
+Status column: status as of 2026-12-02 02:55 Cairo, production 983804e. Nothing is claimed as done unless marked DONE with evidence.
 
 ## Dates
 | Item | Value |
@@ -22,12 +22,12 @@ Rules section 6 says Stage One decides pass/fail on whether the Project is a con
 
 | # | Requirement (rules section 4, spec README "What") | Plan | Status |
 |---|---|---|---|
-| S1 | Public URL to the open agentic website | GitHub Pages (free) | TODO |
-| S2 | Publicly accessible conforming `.json` describing an agent network and its capabilities | `agent-manifest.json` plus resolved network JSON, Neuro SAN data model (spec section 2) | TODO |
-| S3 | A `runtime` file that runs the agent network in the browser | Copy the reference runtime from `skills/agentify-website/runtime/` into `runtime/` unchanged, as the spec's agentify steps say | TODO |
-| S4 | Interface for users or agents to interact with the network | Playground and approval dashboard | TODO |
-| S5 | Interface to configure LLM and keys (spec lists it under "What"; the rules list it as optional) | BYOK settings panel, keys kept in the browser only | TODO |
-| S6 | Network can interact with the website, optionally other agentic sites, and/or be called by them | Site actions on the AgentPassport page; peer links by URL | TODO |
+| S1 | Public URL to the open agentic website | GitHub Pages (free) | DONE live (compliance 18/18) |
+| S2 | Publicly accessible conforming `.json` describing an agent network and its capabilities | `agent-manifest.json` plus resolved network JSON, Neuro SAN data model (spec section 2) | DONE live (compliance 18/18) |
+| S3 | A `runtime` file that runs the agent network in the browser | Copy the reference runtime from `skills/agentify-website/runtime/` into `runtime/` unchanged, as the spec's agentify steps say | DONE live (compliance 18/18) |
+| S4 | Interface for users or agents to interact with the network | Playground and approval dashboard | DONE live (compliance 18/18) |
+| S5 | Interface to configure LLM and keys (spec lists it under "What"; the rules list it as optional) | BYOK settings panel, keys kept in the browser only | DONE live (compliance 18/18) |
+| S6 | Network can interact with the website, optionally other agentic sites, and/or be called by them | Site actions on the AgentPassport page; peer links by URL | DONE live (compliance 18/18) |
 
 Spec principles that shape the design:
 - Agent networks are JSON configuration, not code.
@@ -37,24 +37,24 @@ Spec principles that shape the design:
 - Runtime must fail closed on unavailable capabilities and must not bypass CORS or browser security.
 - Spec says no central registry is required. Persistence and background work are out of scope for the browser runtime (tab-scoped).
 
-Design consequence: the registry, issuer, verifier, policy engine, consent UI and audit log must all run client-side in the browser against static hosting. A hosted backend would break "no server-side code". Anything durable lives in browser storage and exported files. State this limit honestly in the README.
+Design consequence as built: the agent networks and the assistant run in the visitor's browser with the visitor's own key, as the spec requires. AgentPassport adds server-side pieces the spec does not require: an issuer API, per-service verifiers on their own origins, and a hosted demo agent that uses a server-side model key under a 60-calls-per-day cap. These are additions, stated plainly in the README and threat model.
 
 ## Submission requirements (rules section 4)
 | # | Requirement | Status |
 |---|---|---|
 | R1 | Devpost registration | DONE (registered as alsharqwi333, solo, per Ahmed's report 22:25 on 30 Nov) |
-| R2 | Public URL of the site | TODO |
-| R3 | Text description of features and functionality | TODO |
-| R4 | Demo video under 2 minutes, public on YouTube, shows the Project running in a browser, includes the Entrant explaining it, no third-party trademarks or copyrighted music | TODO (Ahmed must appear or speak in it) |
-| R5 | One or more screenshots of the website | TODO |
-| R6 | Everything in English (or an English translation) | TODO |
-| R7 | Free, unrestricted access for judges until judging ends | TODO |
-| R8 | Optional: describe and link extra tools shared with the community (counts under Potential Impact) | TODO: publish SDK and policy engine as separate packages |
+| R2 | Public URL of the site | DONE live (compliance 18/18) |
+| R3 | Text description of features and functionality | DONE live (compliance 18/18) |
+| R4 | Demo video under 2 minutes, public on YouTube, shows the Project running in a browser, includes the Entrant explaining it, no third-party trademarks or copyrighted music | PARTIAL: 112.9 s renders exist (docs/video). Final must carry Ahmed's own voice (overview page says the entrant explains the project, not AI generated). Not uploaded |
+| R5 | One or more screenshots of the website | DONE live (compliance 18/18) |
+| R6 | Everything in English (or an English translation) | DONE live (compliance 18/18) |
+| R7 | Free, unrestricted access for judges until judging ends | DONE live (compliance 18/18) |
+| R8 | Optional: describe and link extra tools shared with the community (counts under Potential Impact) | NOT DONE: the SDK is not published to a registry |
 
 ## Project requirements
 | Rule | How AgentPassport meets it |
 |---|---|
-| Publicly accessible, runs consistently in a current browser, works as shown in the video | Static site, tested in current Chrome and Firefox. Record only real runs. |
+| Publicly accessible, runs consistently in a current browser, works as shown in the video | Tested in current Chrome (full e2e). Firefox: page load and mobile layout only. Video footage is real runs; speed-ups are tagged on screen. |
 | New or significantly updated after 11 Nov 2026 | New repo `agent-passport`. Note first-commit date in the README. |
 | Third-party SDKs and APIs used only as licensed | Maintained crypto library (for example `jose`, MIT) with licenses listed in `THIRD_PARTY.md`. No hand-rolled crypto. |
 | Original work, solely owned, no IP violations | Own code under an open-source licence. Do not use sponsor logos or trademarks in the video. |
@@ -89,4 +89,4 @@ Ties break by criteria in that order.
 - Spec document: `docs/worldwide_agentic_web_mvp_spec.md`, MVP Profile 0.3, 18 Nov 2026.
 - Rules say the Project must conform to the spec "as of the start of the Submission Period" (11 Nov 2026). The repo says it changes often. We follow the latest `main` and the official `agentify-website` tooling, and re-check before submission.
 - `site/runtime/` is byte-identical to that commit's `skills/agentify-website/runtime/` (diff -rq clean).
-- Production check: docs/compliance/report.md (18/18 on 2026-12-01 against the live site).
+- Production check: docs/compliance/report.md (18/18 on each of the three live origins, 2026-12-02 02:54 Cairo, with SPEC_DIR set; without the spec directory the script runs 16 checks).
