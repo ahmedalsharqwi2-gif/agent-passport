@@ -30,11 +30,11 @@ How to work:
 
 const dayKey = (now) => new Date(now).toISOString().slice(0, 10);
 
-async function geminiCall(env, body, fetchImpl) {
+export async function geminiCall(env, body, fetchImpl) {
   const model = env.GEMINI_MODEL || "gemini-3.5-flash-lite";
   const send = () => fetchImpl(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, { method: "POST", headers: { "content-type": "application/json", "x-goog-api-key": env.GEMINI_API_KEY }, body: JSON.stringify(body) });
   let r = await send();
-  // One retry after a short pause for transient provider errors (rate limit or overload). The retry counts against the same caps.
+  // One retry after a short pause for transient provider errors (rate limit or overload). The retry is a repeat of the model request only; no tool call runs twice. It is counted once in the daily cap.
   if (r.status === 429 || r.status === 503) { await new Promise((ok) => setTimeout(ok, 1500)); r = await send(); }
   const text = await r.text();
   if (!r.ok) { const err = new Error(`model provider error ${r.status}`); err.status = 502; err.providerStatus = r.status; err.providerBody = text.slice(0, 200); throw err; }

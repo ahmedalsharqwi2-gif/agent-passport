@@ -105,3 +105,14 @@ test("daily model-call cap stops the loop and nothing is called past it", async 
     assert.ok(n <= 14, "per-run cap of 14 model calls holds, got " + n);
   } finally { await w.close(); }
 });
+
+test("model provider: one retry on 429 or 503 repeats only the model request, never a tool call", async () => {
+  const { geminiCall } = await import("../site/sdk/hosted.js");
+  const statuses = [503, 200]; let n = 0;
+  const fake = async () => { const s = statuses[n++]; return { ok: s === 200, status: s, text: async () => (s === 200 ? JSON.stringify({ candidates: [] }) : "busy") }; };
+  const r = await geminiCall({ GEMINI_API_KEY: "test" }, {}, fake); assert.equal(n, 2); assert.deepEqual(r.response, { candidates: [] });
+  n = 0; statuses.splice(0, 2, 429, 429);
+  await assert.rejects(() => geminiCall({ GEMINI_API_KEY: "test" }, {}, fake), (e) => e.status === 502 && e.providerStatus === 429); assert.equal(n, 2, "only one retry");
+  n = 0; statuses.splice(0, 2, 400, 200);
+  await assert.rejects(() => geminiCall({ GEMINI_API_KEY: "test" }, {}, fake), (e) => e.providerStatus === 400); assert.equal(n, 1, "no retry on a client error");
+});
