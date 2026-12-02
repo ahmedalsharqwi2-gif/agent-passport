@@ -2,7 +2,7 @@
 
 Open-source trust and authorization layer for AI agents, built as an open agentic website for the Open Agentic Web Challenge. Agents carry signed, scoped credentials. The service they call verifies every request on its own origin and denies anything not granted. A human approves sensitive access and can revoke it. Every decision is logged in a hash-chained audit log.
 
-Live: https://agent-passport-7aa.pages.dev (Cloudflare Pages free tier). Production serves the V2 build (983804e). Status and evidence: docs/COMPLETION_MATRIX.md. Demo video: docs/video.
+Live: https://agent-passport-7aa.pages.dev (Cloudflare Pages free tier). Production serves the V2 build (bc7f3b3). Status and evidence: docs/COMPLETION_MATRIX.md. Demo video: docs/video.
 
 ## Architecture
 Three independently deployed origins:

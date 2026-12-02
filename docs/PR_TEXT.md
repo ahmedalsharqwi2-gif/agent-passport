@@ -8,7 +8,7 @@
 - Demo video source (video/v2) and documentation (docs/video).
 
 ## Evidence
-- Production runs 983804e. `npm test` 26/26. Live UI e2e 24/24 (2026-12-02 02:52 Cairo). Real-model lifecycle 5/5 (docs/compliance/live-real-lifecycle.txt). Compliance script 18/18 on each of the three origins (docs/compliance/report.md).
+- Production runs bc7f3b3. `npm test` 26/26. Live UI e2e 24/24 (2026-12-02 02:52 Cairo). Real-model lifecycle 5/5 (docs/compliance/live-real-lifecycle.txt). Compliance script 18/18 on each of the three origins (docs/compliance/report.md).
 - Chrome axe A/AA 0 violations both themes. Firefox: load and mobile layout only.
 
 ## Limits

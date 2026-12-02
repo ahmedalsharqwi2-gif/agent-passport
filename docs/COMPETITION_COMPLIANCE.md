@@ -5,7 +5,7 @@ Sources (read 2026-12-01):
 - Spec repo: https://github.com/cognizant-ai-labs/agentic-web (README, `docs/worldwide_agentic_web_mvp_spec.md`, MVP Profile 0.3, 18 Nov 2026)
 
 The spec repo says it changes often. Re-pull it and re-read the rules before submitting.
-Status column: status as of 2026-12-02 02:55 Cairo, production 983804e. Nothing is claimed as done unless marked DONE with evidence.
+Status column: status as of 2026-12-02 02:55 Cairo, production bc7f3b3. Nothing is claimed as done unless marked DONE with evidence.
 
 ## Dates
 | Item | Value |
