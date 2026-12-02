@@ -1,0 +1,16 @@
+import { startRec, sleep, scrollTo, waitFor, clickText } from './lib.mjs';
+const BASE = process.env.BASE || 'https://agent-passport-7aa.pages.dev/', OUT = process.env.OUT || '/downloads/agentpassport-demo/recordings';
+const r = await startRec({ base: BASE, outDir: '/tmp/v2-play' }); const { p } = r;
+await waitFor(p, () => document.querySelectorAll('#health .pill.ok').length === 3, 20000);
+await sleep(500); r.mark('start');
+await scrollTo(p, '#playground', 70); await sleep(1400);
+await p.evaluate(() => window.__ov.note('Scripted Security Scenarios (not a language model test)'));
+await clickText(p, '#playground button', 'Run all 13'); r.mark('run');
+await sleep(800); await scrollTo(p, '#scenarios', 70);
+(async () => { for (let i = 0; i < 40; i++) { await sleep(2600); if (!(await p.evaluate(() => /Running/.test(document.querySelector('#play-summary').textContent)))) break; await p.evaluate(() => window.scrollBy({ top: 230, behavior: 'smooth' })); } })();
+await waitFor(p, () => /\d+\s*\/\s*\d+|pass/i.test(document.querySelector('#play-summary').textContent) && !/Running/.test(document.querySelector('#play-summary').textContent), 60000);
+const summary = await p.$eval('#play-summary', (e) => e.textContent); r.mark('done');
+const rows = await p.$$eval('#scenarios > *', (x) => x.map((e) => e.textContent.replace(/\s+/g, ' ').trim().slice(0, 160)));
+const m = summary.match(/(\d+)\s+of\s+(\d+)\s+as expected/); await p.evaluate((a, b) => window.__ov.call(a === b ? 'ok' : 'deny', `${a} / ${b} Scenarios Passed`, 'Scripted security scenarios against the live services'), m?.[1], m?.[2]); await sleep(1800); await p.evaluate(() => document.querySelector('#scenarios').scrollIntoView({ behavior: 'smooth', block: 'start' })); await sleep(2500);
+await p.evaluate(() => window.scrollBy({ top: 420, behavior: 'smooth' })); await sleep(2500);
+const out = await r.finish(OUT + '/security-scenarios.mp4'); console.log(JSON.stringify({ summary, rows, out }, null, 1).slice(0, 2500));

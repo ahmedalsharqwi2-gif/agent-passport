@@ -1,0 +1,17 @@
+import { startRec, sleep, scrollTo, waitFor, clickText } from './lib.mjs';
+const BASE = process.env.BASE || 'https://agent-passport-7aa.pages.dev/', OUT = process.env.OUT || '/downloads/agentpassport-demo/recordings';
+const r = await startRec({ base: BASE, outDir: '/tmp/v2-audit' }); const { p } = r;
+await waitFor(p, () => document.querySelectorAll('#health .pill.ok').length === 3, 20000);
+await sleep(600); r.mark('start');
+await scrollTo(p, '#audit', 70); await sleep(1500);
+await p.evaluate(() => window.__ov.call('info', 'Hash-Chained Audit Log', 'Each row carries the hash of the previous row'));
+await waitFor(p, () => document.querySelectorAll('#audit-body tr').length > 3, 15000); await sleep(2200);
+await clickText(p, '#audit button', 'Verify live chains'); await waitFor(p, () => document.querySelector('#verify-out').textContent.length > 5, 15000);
+const live = await p.$eval('#verify-out', (e) => e.textContent); r.mark('verified');
+await p.evaluate(() => window.__ov.call('ok', 'Chain Verified', 'Live chains checked on the page')); await sleep(2800);
+await p.evaluate(() => window.__ov.call('info', 'Tamper-Evident', 'Now: an exported test copy with one row edited')); await sleep(1200);
+await clickText(p, '#audit button', 'Verify an edited copy'); await waitFor(p, () => /Edited copy/.test(document.querySelector('#verify-out').textContent), 15000);
+const edited = await p.$eval('#verify-out', (e) => e.textContent); r.mark('failed');
+const failed = /fail|broken|mismatch|invalid|not/i.test(edited);
+await p.evaluate((f) => window.__ov.call(f ? 'deny' : 'info', f ? 'Verification Failed' : 'Edited copy checked', 'Edited test copy only. Production records untouched'), failed); await sleep(3000);
+const out = await r.finish(OUT + '/audit-verification.mp4'); console.log(JSON.stringify({ live, edited, out }, null, 1).slice(0, 900));

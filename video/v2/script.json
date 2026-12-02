@@ -1,0 +1,219 @@
+[
+ {
+  "id": 1,
+  "start": 0,
+  "dur": 10,
+  "s": [
+   {
+    "ar": "تخيل وكيل ذكاء اصطناعي بيحجز رحلات ويوصل لمستنداتك.",
+    "en": [
+     "Imagine an AI agent that books flights",
+     "and accesses your documents."
+    ]
+   },
+   {
+    "ar": "إزاي نضمن إنه مايتجاوزش صلاحياته؟",
+    "en": [
+     "How do we make sure it stays within",
+     "the permissions you gave it?"
+    ]
+   },
+   {
+    "ar": "هنا بييجي دور AgentPassport.",
+    "say": "هنا بييجي دور Agent Passport.",
+    "en": [
+     "Meet AgentPassport."
+    ]
+   }
+  ]
+ },
+ {
+  "id": 2,
+  "start": 10,
+  "dur": 12,
+  "s": [
+   {
+    "ar": "كل وكيل معاه مفتاح خاص، وتصريح موقّع محدد الصلاحيات والمدة والخدمة.",
+    "en": [
+     "Each agent has its own key and a signed",
+     "credential limited by scope,",
+     "lifetime, and service."
+    ]
+   },
+   {
+    "ar": "وكل طلب بيتوقّع، والخدمة بتتحقق منه بنفسها.",
+    "en": [
+     "Every request is signed, and the",
+     "service verifies it itself."
+    ]
+   }
+  ]
+ },
+ {
+  "id": 3,
+  "start": 22,
+  "dur": 16,
+  "s": [
+   {
+    "ar": "ده نموذج ذكاء اصطناعي حقيقي، مش سيناريو محفوظ.",
+    "en": [
+     "This is a real language model,",
+     "not a scripted demo."
+    ]
+   },
+   {
+    "ar": "اكتشف خدمة السفر وبحث عن رحلات بنجاح.",
+    "en": [
+     "It discovered the travel service",
+     "and searched trips successfully."
+    ]
+   },
+   {
+    "ar": "ولما حاول يحجز من غير تصريح، الخدمة رفضت.",
+    "en": [
+     "When it tried to book without",
+     "permission, the service refused."
+    ]
+   }
+  ]
+ },
+ {
+  "id": 4,
+  "start": 38,
+  "dur": 14,
+  "s": [
+   {
+    "ar": "الوكيل طلب موافقتي.",
+    "en": [
+     "The agent asked for my approval."
+    ]
+   },
+   {
+    "ar": "سمحتله بحجز رحلة واحدة محددة بس.",
+    "en": [
+     "I allowed a booking for",
+     "one specific trip only."
+    ]
+   },
+   {
+    "ar": "اتصدر تصريح جديد ضيق، والحجز التجريبي تم.",
+    "en": [
+     "A new narrow credential was issued,",
+     "and the simulated booking succeeded."
+    ]
+   },
+   {
+    "ar": "التحكم لسه في إيد الإنسان.",
+    "en": [
+     "The human stays in control."
+    ]
+   }
+  ]
+ },
+ {
+  "id": 5,
+  "start": 52,
+  "dur": 10,
+  "s": [
+   {
+    "ar": "دلوقتي هلغي التصريح.",
+    "en": [
+     "Now I revoke the credential."
+    ]
+   },
+   {
+    "ar": "الوكيل جرّب تاني، والخدمة رفضته فورًا لأن التصريح اتلغى.",
+    "en": [
+     "The agent tries again, and the service",
+     "rejects it at once: it was revoked."
+    ]
+   }
+  ]
+ },
+ {
+  "id": 6,
+  "start": 62,
+  "dur": 12,
+  "s": [
+   {
+    "ar": "كل قرار بيتسجل في سجل تدقيق مترابط تشفيريًا.",
+    "en": [
+     "Every decision goes into a",
+     "cryptographically linked audit log."
+    ]
+   },
+   {
+    "ar": "ولو حد عدّل أي سجل، التحقق هيكشف التغيير.",
+    "en": [
+     "If someone edits any record,",
+     "verification detects the change."
+    ]
+   }
+  ]
+ },
+ {
+  "id": 7,
+  "start": 74,
+  "dur": 16,
+  "s": [
+   {
+    "ar": "ولو إنت مطور، تقدر تضيف AgentPassport لخدمتك بخطوات بسيطة.",
+    "say": "ولو إنت مطور، تقدر تضيف Agent Passport لخدمتك بخطوات بسيطة.",
+    "en": [
+     "Developers can add AgentPassport",
+     "to their service in a few steps."
+    ]
+   },
+   {
+    "ar": "تحدد جهة إصدار التصاريح الموثوقة، والصلاحيات المطلوبة، وتحمي واجهات الخدمة باستخدام آلية التحقق.",
+    "en": [
+     "Configure a trusted issuer, define the",
+     "required scopes, and protect your endpoints",
+     "with the verification mechanism."
+    ]
+   }
+  ]
+ },
+ {
+  "id": 8,
+  "start": 90,
+  "dur": 14,
+  "s": [
+   {
+    "ar": "اختبرنا النظام في تلاتاشر سيناريو، منها التوقيعات غير الصحيحة، والتصاريح المنتهية، وإعادة استخدام الطلبات، ومحاولات التلاعب بتعليمات الوكيل.",
+    "en": [
+     "We tested thirteen scenarios, including invalid",
+     "signatures, expired credentials, replay attempts,",
+     "and prompt injection."
+    ]
+   }
+  ]
+ },
+ {
+  "id": 9,
+  "start": 104,
+  "dur": 8,
+  "s": [
+   {
+    "ar": "AgentPassport.",
+    "say": "Agent Passport.",
+    "en": [
+     "AgentPassport."
+    ]
+   },
+   {
+    "ar": "مفتوح المصدر.",
+    "en": [
+     "Open source."
+    ]
+   },
+   {
+    "ar": "صلاحيات محددة، وقرارات قابلة للتحقق، وتحكم في إيد الإنسان.",
+    "en": [
+     "Scoped permissions. Verifiable decisions.",
+     "Human control."
+    ]
+   }
+  ]
+ }
+]

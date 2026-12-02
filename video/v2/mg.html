@@ -1,0 +1,139 @@
+<!doctype html><meta charset="utf-8"><title>AgentPassport motion graphics</title>
+<style>
+@font-face{font-family:Inter;font-weight:400;src:url(fonts/Inter-Regular.ttf)}@font-face{font-family:Inter;font-weight:600;src:url(fonts/Inter-SemiBold.ttf)}@font-face{font-family:Inter;font-weight:700;src:url(fonts/Inter-Bold.ttf)}
+:root{--em:#10b981;--cy:#22d3ee;--bad:#f87171;--warn:#fbbf24;--blue:#3b82f6;--fg:#e8eef5;--mu:#9aa9ba}
+*{box-sizing:border-box}html,body{margin:0;width:1920px;height:1080px;overflow:hidden;background:#070b12;font-family:Inter,system-ui,sans-serif;color:var(--fg)}
+#stage{position:absolute;inset:0;background:radial-gradient(1200px 700px at 50% 35%,#0f2036 0%,#08101b 55%,#060a10 100%)}
+#grid{position:absolute;inset:0;background-image:linear-gradient(rgba(34,211,238,.05) 1px,transparent 1px),linear-gradient(90deg,rgba(34,211,238,.05) 1px,transparent 1px);background-size:60px 60px;mask-image:radial-gradient(900px 600px at 50% 45%,#000,transparent)}
+.abs{position:absolute}.c{transform:translate(-50%,-50%)}
+.mark{display:inline-block;border-radius:22%;background:linear-gradient(135deg,var(--em),var(--cy))}
+.node{position:absolute;border:2px solid #263241;background:rgba(21,28,38,.92);border-radius:18px;padding:18px 22px;box-shadow:0 10px 40px rgba(0,0,0,.45)}
+.node h3{margin:0 0 6px;font-size:30px;font-weight:700}.node p{margin:0;font-size:21px;color:var(--mu);line-height:1.35}
+.chip{position:absolute;padding:10px 22px;border-radius:99px;border:2px solid var(--cy);background:rgba(8,14,22,.92);font-weight:600;font-size:26px;white-space:nowrap}
+.mono{font-family:"DejaVu Sans Mono",monospace}
+.big{position:absolute;left:0;right:0;text-align:center;font-weight:700}
+svg{position:absolute;inset:0;overflow:visible}
+.code{position:absolute;background:#0a0e13;border:1px solid #263241;border-radius:14px;overflow:hidden}
+.code .tab{padding:10px 18px;background:#121820;color:var(--mu);font:600 18px Inter;border-bottom:1px solid #263241}
+.ln{white-space:pre;font:16px/28px "DejaVu Sans Mono",monospace;padding:0 18px;position:relative;color:#cdd9e5}
+.ln i{color:#5c6b7c;font-style:normal;display:inline-block;width:34px}
+.k{color:#c792ea}.s{color:#a5e075}.cm{color:#6b7a8c}.f{color:#7dcfff}
+.term{white-space:pre-wrap;font:17px/26px "DejaVu Sans Mono",monospace;padding:14px 20px;color:#cdd9e5}
+</style>
+<div id="stage"><div id="grid"></div><div id="root"></div></div>
+<script>
+const $=(h)=>{const d=document.createElement('div');d.innerHTML=h.trim();return d.firstChild};
+const clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x)),ease=(x)=>x<.5?2*x*x:1-Math.pow(-2*x+2,2)/2,eo=(x)=>1-Math.pow(1-x,3);
+const win=(t,a,b)=>clamp((t-a)/(b-a)); const lerp=(a,b,x)=>a+(b-a)*x;
+const fade=(el,t,a,b,o=1)=>{el.style.opacity=(eo(win(t,a,b))*o).toFixed(3)};
+const root=document.getElementById('root'); let S=null;
+const mark=(size)=>`<span class="mark" style="width:${size}px;height:${size}px"></span>`;
+const SC={};
+// ---------- Scene 1: the problem ----------
+SC.s1=(D)=>{root.innerHTML='';
+ const agent=$(`<div class="node c" style="left:430px;top:540px;width:250px;height:250px;border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;border-color:var(--cy)"><h3 style="font-size:38px">AI Agent</h3><p style="font-size:20px">can act</p></div>`);
+ const sv=[['Travel service',200],['Document service',420],['Independent website',640],['Protected API',860]].map(([n,y])=>({n,y,el:$(`<div class="node" style="left:1380px;top:${y-55}px;width:420px;height:110px"><h3 style="font-size:30px;margin:0">${n}</h3><p style="font-size:19px">own origin</p></div>`)}));
+ const svg=document.createElementNS('http://www.w3.org/2000/svg','svg'); svg.setAttribute('width',1920);svg.setAttribute('height',1080);
+ sv.forEach(s=>{const l=document.createElementNS(svg.namespaceURI,'line');l.setAttribute('x1',555);l.setAttribute('y1',540);l.setAttribute('x2',1380);l.setAttribute('y2',s.y);l.setAttribute('stroke','#22d3ee');l.setAttribute('stroke-opacity','.28');l.setAttribute('stroke-width','2');svg.appendChild(l)});
+ const pk=[];for(let i=0;i<10;i++){const c=document.createElementNS(svg.namespaceURI,'circle');c.setAttribute('r',9);svg.appendChild(c);pk.push(c)}
+ const t1=$(`<div class="big" style="top:70px;font-size:62px"></div>`),t2=$(`<div class="big" style="top:70px;font-size:62px;color:var(--warn)">But who authorizes them?</div>`);t1.textContent='AI agents can act.';
+ const shade=$(`<div class="abs" style="inset:0;background:#060a10"></div>`);
+ const logo=$(`<div class="abs c" style="left:960px;top:540px;text-align:center;white-space:nowrap">${mark(150)}<div style="font-size:112px;font-weight:700;margin-top:26px;letter-spacing:-.02em">AgentPassport</div></div>`);
+ root.append(svg,agent,...sv.map(s=>s.el),t1,t2,shade,logo);
+ return(t)=>{
+  const ff=(el,a,b,c,d)=>{el.style.opacity=(eo(win(t,a,b))*(1-eo(win(t,c,d)))).toFixed(3)};
+  ff(t1,.3,.8,2.8,3.3);ff(t2,3.4,3.9,D-2.9,D-2.4);
+  pk.forEach((c,i)=>{const s=sv[i%4],speed=.35+.05*(i%3),p=((t*speed+i*.173)%1);const bad=t>3.2&&(i%3===2);const tx=bad?lerp(555,1130,Math.min(p,.62)/.62*(p<.62?1:0)||0):lerp(555,1380,p);
+   let x,y;const reach=bad?.62:1;const pp=bad?(p<.62?p/.62:(1-(p-.62)/.38)):p;x=lerp(555,bad?1130:1380,pp);y=lerp(540,bad?lerp(540,s.y,.7):s.y,pp);
+   if(bad&&p>.62){y=lerp(540,lerp(540,s.y,.7),pp)}
+   c.setAttribute('cx',x);c.setAttribute('cy',y);c.setAttribute('fill',bad?'#f87171':(t>3.2?'#10b981':'#22d3ee'));c.setAttribute('opacity',(eo(win(t,.6,1.2))*(bad&&p>.62?.5:1)).toFixed(2));});
+  [agent,...sv.map(s=>s.el)].forEach((e,i)=>fade(e,t,.1+i*.12,.6+i*.12));
+  shade.style.opacity=(.88*eo(win(t,D-2.4,D-1.9))).toFixed(3);logo.style.opacity=eo(win(t,D-2.1,D-1.4)).toFixed(3);logo.style.transform=`translate(-50%,-50%) scale(${lerp(.92,1,eo(win(t,D-2.1,D-0.8)))})`;
+ }};
+// ---------- Scene 2: how it works ----------
+SC.s2=(D)=>{root.innerHTML='';
+ const X=[250,700,1150,1630],Y=330;
+ const ents=[['Human Owner','approves sensitive access, can revoke'],['AI Agent','holds its own private key (EdDSA)'],['Credential Issuer','signs short-lived credentials'],['Independent Service','verifies on its own origin']];
+ const els=ents.map(([h,p],i)=>$(`<div class="node" style="left:${X[i]-165}px;top:${Y-70}px;width:330px;${i==3?'width:400px;left:'+(X[i]-200)+'px;border-color:var(--em)':''}"><h3>${h}</h3><p>${p}</p></div>`));
+ const origin=$(`<div class="abs mono" style="left:${X[3]-200}px;top:${Y+78}px;width:400px;text-align:center;font-size:21px;color:var(--cy)">passport-travel.pages.dev</div>`);
+ const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.innerHTML=`<defs><marker id="ar" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto"><path d="M0,0 L12,6 L0,12z" fill="#22d3ee"/></marker></defs>
+  <path id="a1" d="M${X[1]+165},${Y} L${X[2]-165},${Y}" stroke="#22d3ee" stroke-width="3" fill="none" marker-end="url(#ar)" stroke-dasharray="10 8"/>
+  <path id="a2" d="M${X[0]+165},${Y-30} C${X[0]+300},${Y-200} ${X[2]-300},${Y-200} ${X[2]-120},${Y-72}" stroke="#fbbf24" stroke-width="3" fill="none" stroke-dasharray="4 8"/>
+  <path id="a3" d="M${X[1]},${Y+72} L${X[1]},${Y+470} M1460,${Y+500} L${X[3]},${Y+500} L${X[3]},${Y+425}" stroke="#3b82f6" stroke-width="3" fill="none" marker-end="url(#ar)"/>`;
+ const key=$(`<div class="abs mono" style="left:${X[1]-165}px;top:${Y+78}px;font-size:18px;color:#93c5fd">\u25cf private key stays with the agent</div>`);
+ const cred=$(`<div class="node mono" style="left:850px;top:${Y+160}px;width:540px;font-size:21px;line-height:1.5;border-color:var(--em);padding:16px 22px"><div style="font:700 22px Inter;color:var(--em);margin-bottom:6px">Signed credential (JWT, EdDSA)</div>iss  passport issuer<br>aud  passport-travel.pages.dev<br>caps trip.search : eu<br>cnf  agent public key<br>exp  short lifetime<br><span style="color:var(--warn)">appr only if a human approved</span></div>`);
+ const req=$(`<div class="node mono" style="left:${X[1]-200}px;top:${Y+450}px;width:960px;font-size:20px;line-height:1.5;border-color:var(--blue);padding:14px 20px"><div style="font:700 21px Inter;color:#93c5fd;margin-bottom:4px">Signed request (new nonce each time)</div>cred, cap, scope, htm, htu, bh, jti, exp</div>`);
+ const steps=['parse request and credential','credential signature, issuer, audience, expiry','revocation status','holder binding and request signature','request binding','replay check','capability and scope','human approval (sensitive scopes)'];
+ const chk=$(`<div class="node" style="left:${X[3]-215}px;top:${Y+135}px;width:430px;padding:14px 18px;border-color:var(--em)"><div style="font:700 21px Inter;margin-bottom:6px">Service-side checks</div>${steps.map(s=>`<div class="st" style="font-size:17px;line-height:27px;color:var(--mu)">\u25cb ${s}</div>`).join('')}</div>`);
+ const chips=[['Signed Credentials',X[2]-190,70,'#10b981'],['Scoped Permissions',X[1]-140,70,'#22d3ee'],['Short-Lived Access',X[0]-100,70,'#fbbf24'],['Service-Side Verification',X[3]-250,70,'#10b981']].map(([t,x,y,c])=>$(`<div class="chip" style="left:${x}px;top:${y}px;border-color:${c}">${t}</div>`));
+ const allowed=$(`<div class="chip" style="left:1560px;top:${Y+450}px;border-color:var(--em);color:#6ee7b7;font-size:30px">ALLOWED</div>`);
+ const note=$(`<div class="big" style="top:${Y+620}px;font-size:28px;color:var(--mu)">Authorization is enforced by the receiving service, not by the AgentPassport page.</div>`);
+ root.append(svg,...els,origin,key,cred,req,chk,...chips,allowed,note);
+ const sts=chk.querySelectorAll('.st');
+ return(t)=>{els.forEach((e,i)=>fade(e,t,.2+i*.3,.7+i*.3));fade(origin,t,1.1,1.6);fade(key,t,1.8,2.3);
+  svg.querySelector('#a2').style.opacity=eo(win(t,2.4,3));svg.querySelector('#a1').style.opacity=eo(win(t,3.1,3.6));
+  fade(cred,t,3.8,4.4);chips[0].style.opacity=eo(win(t,3.9,4.4));chips[1].style.opacity=eo(win(t,4.8,5.3));chips[2].style.opacity=eo(win(t,5.6,6.1));
+  fade(req,t,6.8,7.3);svg.querySelector('#a3').style.opacity=eo(win(t,7.2,7.8));
+  fade(chk,t,7.6,8.1);chips[3].style.opacity=eo(win(t,7.8,8.3));
+  sts.forEach((s,i)=>{const on=t>8.4+i*.32;s.style.color=on?'#6ee7b7':'#9aa9ba';s.textContent=(on?'\u2713 ':'\u25cb ')+steps[i]});
+  fade(allowed,t,D-2.0,D-1.6);fade(note,t,D-1.7,D-1.2);}};
+// ---------- Scene 6a: audit chain ----------
+SC.s6=(D)=>{root.innerHTML='';
+ const rows=[['agent_grant','ea1e0c98f2'],['hosted_run_started','f4a6eb919c'],['issue','9df3797dc1'],['approval_requested','07d6544912'],['human_approve','e155a76b95'],['issue','0c9a13ce2e'],['revoke','ff74cc5aec']];
+ const title=$(`<div class="big" style="top:80px;font-size:54px">Hash-Chained Audit Log</div>`);
+ const sub=$(`<div class="big" style="top:160px;font-size:26px;color:var(--mu)">Each row stores prev (the hash of the row before) and its own hash. Excerpt of a real run on the deployed issuer.</div>`);
+ const W=244,gap=18,x0=(1920-(7*W+6*gap))/2;
+ const bl=rows.map(([d,h],i)=>$(`<div class="node mono" style="left:${x0+i*(W+gap)}px;top:360px;width:${W}px;padding:14px 14px"><div style="font:700 18px Inter;color:var(--mu)">row ${i}</div><div style="font:700 18px Inter;margin:4px 0 8px;word-break:break-all">${d}</div><div style="font-size:15px;color:var(--mu)">prev ${i?rows[i-1][1]:'genesis'}</div><div style="font-size:15px;color:var(--cy)">hash ${h}</div></div>`));
+ const ar=rows.slice(1).map((_,i)=>$(`<div class="abs" style="left:${x0+(i+1)*(W+gap)-gap+2}px;top:452px;width:${gap-4}px;height:3px;background:var(--cy)"></div>`));
+ const edit=$(`<div class="chip" style="left:${x0+2*(W+gap)+10}px;top:620px;border-color:var(--warn);color:#fde68a;font-size:24px">one row edited</div>`);
+ const l1=$(`<div class="big" style="top:760px;font-size:44px;color:var(--cy)">Tamper-Evident</div>`),l2=$(`<div class="big" style="top:760px;font-size:50px;color:var(--bad)">Verification Failed</div>`);
+ const l3=$(`<div class="big" style="top:850px;font-size:26px;color:var(--mu)">Tamper-evident: an edited copy is detected. It is not tamper-proof.</div>`);
+ root.append(title,sub,...bl,...ar,edit,l1,l2,l3);
+ return(t)=>{fade(title,t,0,.4);fade(sub,t,.2,.6);bl.forEach((b,i)=>{fade(b,t,.4+i*.28,.8+i*.28);});ar.forEach((a,i)=>{a.style.opacity=eo(win(t,.7+i*.28,1+i*.28))});
+  const e=t>D-3.1;bl.forEach((b,i)=>{let c='#263241';if(e&&i==2)c=t>D-2.9?'#fbbf24':c;const sweep=t>D-2.5+(i*.14);if(t>D-2.6&&i>=2&&sweep)c='#f87171';else if(t>D-2.6&&i<2&&t>D-2.5+i*.14)c='#10b981';b.style.borderColor=c});
+  ar.forEach((a,i)=>{a.style.background=(t>D-2.6&&i>=1&&t>D-2.5+(i+1)*.14)?'#f87171':'#22d3ee'});
+  fade(edit,t,D-3.1,D-2.8);l1.style.opacity=(eo(win(t,1.8,2.2))*(1-eo(win(t,D-2.6,D-2.4)))).toFixed(3);fade(l2,t,D-2.2,D-1.8);fade(l3,t,D-1.6,D-1.2);}};
+// ---------- Scene 7: developer integration ----------
+SC.s7=async(D)=>{root.innerHTML='';const data=await (await fetch('mgdata.json')).json();
+ const esc=(s)=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;');
+ const CL=data.config.split('\n'), SL=data.server.split('\n');
+ const cut=(s,n=92)=>s.length>n?s.slice(0,n-1)+'\u2026':s;
+ const hl=(s)=>esc(s).replace(/(\/\/.*$)|("[^"]*")|\b(import|from|const|export|await|new|for|of)\b/g,(m,c,q,k)=>c?`<span class="cm">${c}</span>`:q?`<span class="s">${q}</span>`:`<span class="k">${k}</span>`);
+ const cb=$(`<div class="code" style="left:60px;top:250px;width:960px;height:660px"><div class="tab">config.mjs</div><div id="c1"></div><div class="tab" style="border-top:1px solid #263241">server.mjs  (excerpt: long lines shortened with an ellipsis)</div><div id="c2"></div></div>`);
+ const c1=cb.querySelector('#c1'),c2=cb.querySelector('#c2'),lines=[];
+ const add=(box,arr,n,steps)=>{const e=$(`<div class="ln"><i>${n}</i>${hl(cut(arr[n-1]))}</div>`);box.appendChild(e);lines.push({e,steps});};
+ [[2,[1]],[3,[]],[4,[2]],[5,[2]]].forEach(([n,st])=>add(c1,CL,n,st));
+ [[3,[3]],[5,[1]],[7,[]],[8,[3]],[9,[1,2]],[10,[3]],[11,[3]],[13,[4]],[15,[4]],[17,[4]]].forEach(([n,st])=>add(c2,SL,n,st));
+ const term=$(`<div class="code" style="left:1050px;top:250px;width:810px;height:660px"><div class="tab">$ node agent.mjs   (output of an actual local run, replayed)</div><div class="term" id="tm"></div></div>`);
+ const tm=term.querySelector('#tm');const outl=data.run.trim().split('\n');
+ const steps=['01 \u2014 Configure Trusted Issuer','02 \u2014 Define Required Scope','03 \u2014 Verify Agent Request','04 \u2014 Protect Endpoint'];
+ const head=$(`<div class="big" style="top:70px;font-size:50px"></div>`),sub=$(`<div class="big" style="top:150px;font-size:24px;color:var(--mu)">Real source from examples/third-party in the repository. Runs locally; not published to a package registry.</div>`);
+ const final=$(`<div class="chip" style="left:560px;top:930px;font-size:36px;border-color:var(--em)">Built for Independent Services</div>`);
+ root.append(head,sub,cb,term,final);
+ return(t)=>{const T=D-3.2,seg=(T-1.0)/4;const si=clamp(Math.floor((t-1.0)/seg),0,3);const act=t<1.0?-1:si+1;
+  head.textContent=t<.5?'':(t>=T?'Verify. Deny by default. Audit.':steps[si]);fade(head,t,.2,.6);fade(sub,t,.4,.9);fade(cb,t,.2,.7);fade(term,t,.4,.9);
+  lines.forEach(({e,steps})=>{const on=steps.includes(act)&&t<T;e.style.background=on?'rgba(34,211,238,.18)':'transparent';e.style.color=t<1||t>=T?'#cdd9e5':(on?'#fff':'#6f7d8f')});
+  const nOut=Math.floor(clamp((t-(D-9.5))/(D-3.3-(D-9.5)))*outl.length+.0001);tm.textContent=outl.slice(0,t<D-9.5?0:Math.min(outl.length,nOut+1)).join('\n');
+  fade(final,t,D-2.4,D-1.9);final.style.left=(960-final.offsetWidth/2)+'px';}};
+// ---------- Scene 9: final ----------
+SC.s9=(D)=>{root.innerHTML='';
+ const logo=$(`<div class="abs" style="left:0;right:0;top:130px;text-align:center">${mark(130)}<div style="font-size:120px;font-weight:700;margin-top:22px;letter-spacing:-.02em">AgentPassport</div></div>`);
+ const tag=$(`<div class="big" style="top:440px;font-size:64px;color:#a5f3fc">Trust is verified, not assumed.</div>`);
+ const sup=$(`<div class="big" style="top:560px;font-size:36px;color:var(--fg)">Open Source \u00b7 Scoped Access \u00b7 Human Control</div>`);
+ const url=$(`<div class="big mono" style="top:650px;font-size:34px;color:var(--cy)">agent-passport-7aa.pages.dev</div>`);
+ const gh=$(`<div class="big mono" style="top:705px;font-size:24px;color:var(--mu)">github.com/ahmedalsharqwi2-gif/agent-passport</div>`);
+ const syn=$(`<div class="big" style="top:790px;font-size:28px;color:var(--warn)">All demonstration data is synthetic.</div>`);
+ root.append(logo,tag,sup,url,gh,syn);
+ return(t)=>{logo.style.opacity=eo(win(t,.2,1)).toFixed(3);logo.style.transform=`scale(${lerp(.94,1,eo(win(t,.2,1.6)))})`;fade(tag,t,1.3,1.9);fade(sup,t,2.4,3);fade(url,t,3.1,3.7);fade(gh,t,3.5,4.1);fade(syn,t,4.3,4.9);
+  const o=1-eo(win(t,D-.6,D));document.getElementById('stage').style.opacity=o.toFixed(3);}};
+// ---------- Thumbnail ----------
+SC.thumb=()=>{root.innerHTML='';
+ const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.innerHTML=`<g stroke-width="3" fill="none"><path d="M1060,540 L1440,330" stroke="#10b981"/><path d="M1060,540 L1440,540" stroke="#10b981"/><path d="M1060,540 L1440,750" stroke="#f87171" stroke-dasharray="10 8"/></g><circle cx="1060" cy="540" r="62" fill="#0b1f33" stroke="#22d3ee" stroke-width="3"/><text x="1060" y="548" text-anchor="middle" fill="#e8eef5" font-family="Inter" font-weight="700" font-size="22">AI Agent</text>`;
+ const head=$(`<div class="abs" style="left:90px;top:200px;width:1000px;font-size:92px;line-height:1.05;font-weight:700;letter-spacing:-.02em">WHO AUTHORIZES<br><span style="color:var(--cy)">AI AGENTS?</span></div>`);
+ const name=$(`<div class="abs" style="left:90px;top:470px;font-size:60px;font-weight:700;display:flex;align-items:center;gap:20px">${mark(56)}AgentPassport</div>`);
+ const ph=$(`<div class="abs" style="left:90px;top:590px;font-size:38px;color:#a5f3fc">Trust is verified, not assumed.</div>`);
+ const cred=$(`<div class="node mono" style="left:980px;top:180px;width:300px;padding:12px 16px;font-size:18px;border-color:var(--em)"><div style="font:700 19px Inter;color:var(--em)">signed credential</div>caps trip.search : eu</div>`);
+ const mk=(t,x,y,c,tx)=>$(`<div class="node" style="left:${x}px;top:${y}px;width:360px;padding:14px 20px;border-color:${c}"><h3 style="font-size:26px;margin:0">${t}</h3><p style="font-size:20px;color:${c}">${tx}</p></div>`);
+ root.append(svg,head,name,ph,cred,mk('Travel service',1440,275,'#10b981','\u2713 authorized'),mk('Document service',1440,485,'#10b981','\u2713 authorized'),mk('Protected API',1440,695,'#f87171','\u2715 denied'));};
+window.render=async(name,t,D)=>{if(!S||S.name!==name){S={name,f:await SC[name](D)};}if(S.f)S.f(t);return true};
+</script>
