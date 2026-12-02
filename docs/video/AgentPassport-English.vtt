@@ -1,0 +1,93 @@
+WEBVTT
+
+00:00:00.300 --> 00:00:05.310
+Imagine an AI agent that books flights
+and accesses your documents.
+
+00:00:05.400 --> 00:00:08.870
+How do we make sure it stays within
+the permissions you gave it?
+
+00:00:08.960 --> 00:00:11.970
+Meet AgentPassport.
+
+00:00:12.500 --> 00:00:17.286
+Each agent has its own key and a signed
+credential limited by scope,
+
+00:00:17.326 --> 00:00:18.870
+lifetime, and service.
+
+00:00:18.960 --> 00:00:23.800
+Every request is signed, and the
+service verifies it itself.
+
+00:00:24.500 --> 00:00:29.430
+This is a real language model,
+not a scripted demo.
+
+00:00:29.520 --> 00:00:33.470
+It discovered the travel service
+and searched trips successfully.
+
+00:00:33.560 --> 00:00:38.210
+When it tried to book without
+permission, the service refused.
+
+00:00:39.500 --> 00:00:42.150
+The agent asked for my approval.
+
+00:00:42.240 --> 00:00:46.170
+I allowed a booking for
+one specific trip only.
+
+00:00:46.260 --> 00:00:50.930
+A new narrow credential was issued,
+and the simulated booking succeeded.
+
+00:00:51.020 --> 00:00:53.940
+The human stays in control.
+
+00:00:54.500 --> 00:00:57.180
+Now I revoke the credential.
+
+00:00:57.270 --> 00:01:02.320
+The agent tries again, and the service
+rejects it at once: it was revoked.
+
+00:01:03.500 --> 00:01:07.980
+Every decision goes into a
+cryptographically linked audit log.
+
+00:01:08.070 --> 00:01:12.570
+If someone edits any record,
+verification detects the change.
+
+00:01:14.500 --> 00:01:20.440
+Developers can add AgentPassport
+to their service in a few steps.
+
+00:01:20.530 --> 00:01:26.346
+Configure a trusted issuer, define the
+required scopes, and protect your endpoints
+
+00:01:26.386 --> 00:01:28.660
+with the verification mechanism.
+
+00:01:29.500 --> 00:01:38.404
+We tested thirteen scenarios, including invalid
+signatures, expired credentials, replay attempts,
+
+00:01:38.444 --> 00:01:40.360
+and prompt injection.
+
+00:01:42.000 --> 00:01:44.080
+AgentPassport.
+
+00:01:44.170 --> 00:01:46.270
+Open source.
+
+00:01:46.360 --> 00:01:52.850
+Scoped permissions. Verifiable decisions.
+Human control.
+
