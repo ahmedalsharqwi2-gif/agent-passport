@@ -79,17 +79,17 @@ If someone edits any record,
 verification detects the change.
 
 18
-00:01:16,950 --> 00:01:22,695
+00:01:16,950 --> 00:01:23,360
 Developers can add AgentPassport
 to their service in a few steps.
 
 19
-00:01:22,785 --> 00:01:29,736
+00:01:23,450 --> 00:01:29,924
 Configure a trusted issuer, define the
 required scopes, and protect your endpoints
 
 20
-00:01:29,776 --> 00:01:32,498
+00:01:29,964 --> 00:01:32,498
 with the verification mechanism.
 
 21

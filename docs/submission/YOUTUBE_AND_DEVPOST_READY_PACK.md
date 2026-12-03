@@ -3,7 +3,7 @@
 Needs Ahmed's explicit approval before each step: YouTube upload, Devpost submission, legal declarations.
 
 ## YouTube
-- File: final/AgentPassport-FINAL-Ahmed-Voice-Subtitled-v3.mp4 (119.1 s, 1920x1080, burned-in English subtitles).
+- File: final/AgentPassport-FINAL-Ahmed-Voice-Subtitled-v3.1.mp4 (119.1 s, 1920x1080, burned-in English subtitles).
 - Visibility: Public (rules require a public YouTube video).
 - Title: AgentPassport: signed, scoped credentials for AI agents (Open Agentic Web Challenge)
 - Description: AgentPassport is open-source trust and authorization for AI agents. Agents carry signed, scoped credentials; each service verifies them itself; sensitive actions need human approval; every decision goes into a tamper-evident audit log. Narrated in Arabic by the author, with English subtitles. Synthetic data only.
