@@ -131,7 +131,7 @@ function renderAgents(page) {
   for (const a of AGENTS) {
     const out = h("div", { class: "agent-out", "aria-live": "polite" });
     const btns = [];
-    for (const d of a.declared) for (const s of d.scopes) btns.push(h("button", { class: "secondary small", type: "button", onclick: async () => { out.textContent = "Running…"; const r = await page.requestAccess(a.id, d.name, s); out.replaceChildren(badge(r.outcome === "allowed", r.outcome.toUpperCase()), " " + r.reason, r.data ? h("pre", { class: "mini" }, JSON.stringify(r.data, null, 1).slice(0, 600)) : null); } }, `${d.name} · ${s}`));
+    for (const d of a.declared) for (const s of d.scopes) btns.push(h("button", { class: "secondary small", type: "button", onclick: async () => { out.textContent = "Running…"; const r = await page.requestAccess(a.id, d.name, s); out.replaceChildren(...[badge(r.outcome === "allowed", r.outcome.toUpperCase()), " " + r.reason, r.data ? h("pre", { class: "mini" }, JSON.stringify(r.data, null, 1).slice(0, 600)) : null].filter(Boolean)); } }, `${d.name} · ${s}`));
     const kid = h("code", { class: "mono" }, "…"); page.c.agent(a.id).then((k) => { kid.textContent = k.kid; });
     box.append(h("article", { class: "card" }, h("h3", {}, a.name), h("p", {}, a.blurb), h("p", { class: "mono" }, "Key id (non-extractable key in IndexedDB): ", kid), h("p", { class: "label" }, "Make this agent ask:"), h("div", { class: "row wrap" }, btns), out));
   }
@@ -143,7 +143,7 @@ function renderPlayground(page) {
   const draw = (s) => {
     const r = results.get(s.id), slot = $(`#sc-${s.id}-out`); slot.replaceChildren();
     if (!r) return;
-    slot.append(badge(r.pass, r.pass ? "PASS" : "FAIL"), ` HTTP ${r.http ?? "-"} · ${r.reason || ""}`, r.origin ? h("p", { class: "mono" }, "Answered by " + r.origin) : null, r.steps?.length ? stepsList(r.steps) : null);
+    slot.append(...[badge(r.pass, r.pass ? "PASS" : "FAIL"), ` HTTP ${r.http ?? "-"} · ${r.reason || ""}`, r.origin ? h("p", { class: "mono" }, "Answered by " + r.origin) : null, r.steps?.length ? stepsList(r.steps) : null].filter(Boolean));
   };
   for (const s of SCENARIOS) {
     list.append(h("li", { class: "scenario" }, h("div", { class: "sc-head" }, h("strong", {}, `${s.id}. ${s.title}`), h("button", { class: "small", type: "button", onclick: async (e) => { e.target.disabled = true; const [r] = await runAll(page.c, [s.id]); results.set(s.id, r); draw(s); e.target.disabled = false; page.changed(); } }, "Run")), h("p", { class: "expect" }, "Expected: " + s.expect), h("div", { id: `sc-${s.id}-out`, class: "sc-out", "aria-live": "polite" })));
