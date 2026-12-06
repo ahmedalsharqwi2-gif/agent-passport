@@ -116,3 +116,29 @@ test("model provider: one retry on 429 or 503 repeats only the model request, ne
   n = 0; statuses.splice(0, 2, 400, 200);
   await assert.rejects(() => geminiCall({ GEMINI_API_KEY: "test" }, {}, fake), (e) => e.providerStatus === 400); assert.equal(n, 1, "no retry on a client error");
 });
+
+test("Otari first, converted both ways; falls back to Gemini on any Otari failure", async () => {
+  const { modelCall, toOpenAiMessages } = await import("../site/sdk/hosted.js");
+  const req = { systemInstruction: { parts: [{ text: "sys" }] }, contents: [
+    { role: "user", parts: [{ text: "hi" }] },
+    { role: "model", parts: [{ functionCall: { name: "discover_service", args: { service: "travel" } } }] },
+    { role: "user", parts: [{ functionResponse: { name: "discover_service", response: { result: { ok: true } } } }] },
+  ], tools: [{ functionDeclarations: [{ name: "discover_service", description: "d", parameters: { type: "object", properties: {} } }] }], generationConfig: { temperature: 0.2, maxOutputTokens: 600 } };
+  const m = toOpenAiMessages(req);
+  assert.deepEqual(m.map((x) => x.role), ["system", "user", "assistant", "tool"]);
+  assert.equal(m[2].tool_calls[0].id, m[3].tool_call_id);
+  const urls = [];
+  const otariOk = async (u) => { urls.push(u); return { ok: true, status: 200, text: async () => JSON.stringify({ choices: [{ message: { content: null, tool_calls: [{ function: { name: "discover_service", arguments: "{\"service\":\"travel\"}" } }] } }] }) }; };
+  const env = { OTARI_API_KEY: "otk_test", OTARI_MODEL: "x/y", GEMINI_API_KEY: "g" };
+  const r = await modelCall(env, req, otariOk);
+  assert.match(urls[0], /eu\.api\.otari\.ai\/api\/v1\/chat\/completions$/);
+  assert.equal(r.response.candidates[0].content.parts[0].functionCall.name, "discover_service");
+  const seen = [];
+  const failThenGemini = async (u) => { seen.push(u); if (/otari/.test(u)) return { ok: false, status: 421, text: async () => "wrong region" }; return { ok: true, status: 200, text: async () => JSON.stringify({ candidates: [] }) }; };
+  const r2 = await modelCall(env, req, failThenGemini);
+  assert.deepEqual(r2.response, { candidates: [] });
+  assert.ok(seen.some((u) => /generativelanguage/.test(u)), "fell back to Gemini");
+  await assert.rejects(() => modelCall({ OTARI_API_KEY: "o", OTARI_MODEL: "x" }, req, failThenGemini), (e) => e.providerStatus === 421);
+  const g = await modelCall({ GEMINI_API_KEY: "g" }, req, async () => ({ ok: true, status: 200, text: async () => JSON.stringify({ candidates: [] }) }));
+  assert.deepEqual(g.response, { candidates: [] });
+});

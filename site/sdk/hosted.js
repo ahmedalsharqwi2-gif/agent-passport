@@ -41,6 +41,47 @@ export async function geminiCall(env, body, fetchImpl) {
   return { model, response: JSON.parse(text) };
 }
 
+// Otari (OpenAI-compatible gateway). Used first when OTARI_API_KEY and OTARI_MODEL are set; any failure falls back to Gemini.
+// The request is built in Gemini shape by turn(); this converts it to chat-completions shape and converts the answer back.
+const otariUrl = (env) => (env.OTARI_BASE_URL || "https://eu.api.otari.ai/api/v1").replace(/\/+$/, "") + "/chat/completions";
+const toOpenAiTools = (decls) => (decls || []).map((d) => ({ type: "function", function: { name: d.name, description: d.description, parameters: d.parameters } }));
+export function toOpenAiMessages(req) {
+  const msgs = [{ role: "system", content: req.systemInstruction?.parts?.map((p) => p.text).join("") || "" }];
+  let pending = [], n = 0;
+  for (const c of req.contents || []) {
+    const parts = c.parts || [];
+    if (c.role === "model") {
+      const calls = parts.filter((p) => p.functionCall).map((p) => ({ id: "call_" + (++n), type: "function", function: { name: p.functionCall.name, arguments: JSON.stringify(p.functionCall.args || {}) } }));
+      pending = calls.map((x) => x.id);
+      const text = parts.map((p) => p.text || "").join("");
+      msgs.push(calls.length ? { role: "assistant", content: text || null, tool_calls: calls } : { role: "assistant", content: text });
+    } else if (parts.some((p) => p.functionResponse)) {
+      for (const p of parts.filter((x) => x.functionResponse)) msgs.push({ role: "tool", tool_call_id: pending.shift() || "call_0", content: JSON.stringify(p.functionResponse.response?.result ?? p.functionResponse.response ?? {}) });
+    } else msgs.push({ role: "user", content: parts.map((p) => p.text || "").join("") });
+  }
+  return msgs;
+}
+export async function otariCall(env, req, fetchImpl) {
+  const model = env.OTARI_MODEL;
+  const body = { model, messages: toOpenAiMessages(req), tools: toOpenAiTools(req.tools?.[0]?.functionDeclarations), temperature: req.generationConfig?.temperature ?? 0.2, max_tokens: req.generationConfig?.maxOutputTokens ?? 600 };
+  const r = await fetchImpl(otariUrl(env), { method: "POST", headers: { "content-type": "application/json", authorization: "Bearer " + env.OTARI_API_KEY }, body: JSON.stringify(body) });
+  const text = await r.text();
+  if (!r.ok) { const err = new Error(`model provider error ${r.status}`); err.status = 502; err.providerStatus = r.status; err.providerBody = text.slice(0, 200); throw err; }
+  const m = JSON.parse(text)?.choices?.[0]?.message;
+  if (!m) { const err = new Error("model provider error empty"); err.status = 502; throw err; }
+  const parts = [];
+  if (m.content) parts.push({ text: String(m.content) });
+  for (const t of m.tool_calls || []) { let args = {}; try { args = JSON.parse(t.function?.arguments || "{}"); } catch { args = {}; } parts.push({ functionCall: { name: t.function?.name, args } }); }
+  return { model: "otari:" + model, response: { candidates: [{ content: { role: "model", parts } }] } };
+}
+export async function modelCall(env, req, fetchImpl) {
+  if (env.OTARI_API_KEY && env.OTARI_MODEL) {
+    try { return await otariCall(env, req, fetchImpl); }
+    catch (e) { console.error("otari failed, falling back", e.providerStatus || "", String(e.providerBody || e.message || "").replace(/o(tk|ta)[\w-]{6,}/gi, "[redacted]").slice(0, 120)); if (!env.GEMINI_API_KEY) throw e; }
+  }
+  return geminiCall(env, req, fetchImpl);
+}
+
 export function createHosted({ issuerUrl, allowedAudiences, modelImpl, fetchImpl = (...a) => fetch(...a) }) {
   const serviceOrigin = (env) => ({ travel: (env.TRAVEL_ORIGIN || allowedAudiences()[0] || "").replace(/\/+$/, "") });
   const dayCap = (env) => Number(env.LLM_DAILY_CAP) || DEFAULT_DAILY_CAP;
@@ -112,7 +153,7 @@ export function createHosted({ issuerUrl, allowedAudiences, modelImpl, fetchImpl
       const limit = await reserveCall(db, env, now, run);
       if (limit) { stop = limit; break; }
       const req = { systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] }, contents: state.contents, tools: [{ functionDeclarations: TOOLS }], generationConfig: { temperature: 0.2, maxOutputTokens: 600 } };
-      const { model, response } = await (modelImpl ? modelImpl(env, req) : geminiCall(env, req, fetchImpl));
+      const { model, response } = await (modelImpl ? modelImpl(env, req) : modelCall(env, req, fetchImpl));
       state.model = model;
       const content = response?.candidates?.[0]?.content;
       if (!content?.parts?.length) { stop = "the model returned no answer"; break; }
@@ -139,7 +180,7 @@ export function createHosted({ issuerUrl, allowedAudiences, modelImpl, fetchImpl
     if (!db) return reply({ error: "misconfigured" }, 500);
     const sid = await owner();
     if (!sid) return reply({ error: "unauthorized", reason: "missing or invalid owner proof" }, 401);
-    const modelReady = !!modelImpl || !!env.GEMINI_API_KEY;
+    const modelReady = !!modelImpl || !!env.GEMINI_API_KEY || !!(env.OTARI_API_KEY && env.OTARI_MODEL);
     if (m === "GET" && p === "/api/hosted/status") {
       const u = await db.prepare("SELECT calls FROM llm_usage WHERE day = ?").bind(dayKey(now)).first();
       return reply({ modelReady, callsToday: u?.calls || 0, dailyCap: dayCap(env), perRunCap: MAX_MODEL_CALLS_PER_RUN });
