@@ -44,5 +44,4 @@ const denied3 = t3.slice(t2.length).some((s) => /trip\.book.*DENIED/.test(s)); c
 await openTool(/trip\.book.*DENIED/); await sleep(500); await call('deny', 'Access Denied', 'credential revoked'); await sleep(3500);
 r.mark('end');
 const out = await r.finish(OUT + '/real-agent-execution.mp4');
-const status = await p.evaluate(() => 0).catch(() => 0);
 console.log(JSON.stringify({ done1, done2, done3, sawSearch, sawDeny, approveBtn, booked, ref, revoked, denied3, allowed3, log, out }, null, 1));

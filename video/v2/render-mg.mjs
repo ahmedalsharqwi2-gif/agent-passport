@@ -1,6 +1,6 @@
 // Deterministic frame-by-frame render of a motion-graphics scene to mp4: node render-mg.mjs <scene> <seconds> <out.mp4>
 import puppeteer from 'puppeteer-core';
-import { execFileSync, spawn } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import { mkdirSync, rmSync } from 'node:fs';
 const [scene, secs, out] = process.argv.slice(2); const D = Number(secs), FPS = 30, N = Math.round(D * FPS);
 const dir = `/tmp/mgf-${scene}`; rmSync(dir, { recursive: true, force: true }); mkdirSync(dir, { recursive: true });

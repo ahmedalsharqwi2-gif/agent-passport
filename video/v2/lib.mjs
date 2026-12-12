@@ -48,7 +48,6 @@ export async function startRec({ base, outDir, width = 1280, height = 720, live 
   const cdp = await p.createCDPSession(); const frames = []; let n = 0; const marks = {};
   cdp.on('Page.screencastFrame', async (f) => { const name = `${outDir}/frames/f${String(n++).padStart(6, '0')}.jpg`; writeFileSync(name, Buffer.from(f.data, 'base64')); frames.push({ name, t: Date.now() }); await cdp.send('Page.screencastFrameAck', { sessionId: f.sessionId }).catch(() => {}); });
   await cdp.send('Page.startScreencast', { format: 'jpeg', quality: 90, maxWidth: 1920, maxHeight: 1080, everyNthFrame: 1 });
-  const t0 = Date.now();
   return { b, p, errs, marks, mark: (k) => { marks[k] = (Date.now() - (frames[0]?.t ?? Date.now())) / 1000; }, frames,
     async finish(outMp4) {
       await sleep(600); await cdp.send('Page.stopScreencast'); await b.close();
