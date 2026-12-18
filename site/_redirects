@@ -1,1 +1,8 @@
+# Real 404 for the actions file: this site declares its actions inline in
+# agent-manifest.json (actions.agentTools), so there is no actions.json to serve.
+# Without this rule Pages answers with the SPA page and a 200.
+/actions.json                /404.html  404
+/.well-known/actions.json    /404.html  404
+
+# Manifest stays JSON: /.well-known path must not fall back to the SPA page.
 /.well-known/agent-manifest.json  /agent-manifest.json  200
