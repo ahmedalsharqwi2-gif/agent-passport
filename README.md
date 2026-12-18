@@ -33,6 +33,7 @@ Nothing here publishes to an external package registry.
 
 ## Honest limits
 - All data is synthetic and nothing is really booked or paid. Demo agents run in your browser tab. The injection scenario and the owner decisions in scenarios 8 and 9 are scripted and labeled. A separate hosted demo agent uses a real language model (server-side key, 60 calls per day).
+- The page's own assistant runs with no visitor key through the site's router (`/api/llm/v1`, `publisher_funded`): the issuer adds the project key on the server and stops at a shared daily cap (`LLM_DAILY_CAP`, default 300) with a chat message asking for the visitor's own key.
 - A credential is scoped to one capability and scope (for example trip.book on trip T-1). It is reusable until it expires or is revoked, so it is not single-use.
 - The three services share one D1 database in this deployment. See docs/THREAT_MODEL.md.
 - Rate limiting is per isolate and best effort. Free-tier limits apply.
