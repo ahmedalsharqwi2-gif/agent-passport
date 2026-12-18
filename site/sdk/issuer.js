@@ -3,6 +3,7 @@
 import { importJWK } from "../vendor/jose/index.js";
 import { issueBoundCredential, publicOnly, thumbprint, verifyOwnerProof, verifyAgentProof, ALG } from "./protocol.js";
 import { createHosted } from "./hosted.js";
+import { createModelProxy, modelsReply } from "./modelproxy.js";
 import { ALL_CAPABILITIES, MAX_TTL_SECONDS } from "./catalog.js";
 import { json, corsHeaders, RateLimiter, clientKey, parseBody, appendAudit, readAudit } from "./http.js";
 
@@ -11,6 +12,23 @@ const ID = /^[A-Za-z0-9_-]{8,64}$/;
 export function createIssuer({ issuerUrl, allowedOrigins = [], allowedAudiences, rateLimit = 120, modelImpl, catalog = ALL_CAPABILITIES }) {
   const limiter = new RateLimiter(rateLimit);
   let keyCache = null;
+  let healthCache = { at: 0, body: null };
+
+  // Same-origin status for the page's pills. The page must not contact a partner site
+  // before the visitor agrees (Stage 1 check page.partner), so the issuer asks the
+  // services itself and the page reads one same-origin answer.
+  async function healthReport(now) {
+    if (healthCache.body && now - healthCache.at < 30000) return healthCache.body;
+    const probe = async (origin) => {
+      try {
+        const r = await fetch(String(origin).replace(/\/+$/, "") + "/api/info", { signal: AbortSignal.timeout(2500) });
+        return { origin, ok: r.ok, status: r.ok ? "online" : "HTTP " + r.status };
+      } catch { return { origin, ok: false, status: "unreachable" }; }
+    };
+    const body = { issuer: "online", services: await Promise.all(allowedAudiences().map(probe)), checked: new Date(now).toISOString() };
+    healthCache = { at: now, body };
+    return body;
+  }
 
   async function signer(env) {
     if (keyCache) return keyCache;
@@ -59,6 +77,7 @@ export function createIssuer({ issuerUrl, allowedOrigins = [], allowedAudiences,
   }
 
   const hosted = createHosted({ issuerUrl, allowedAudiences, modelImpl });
+  const modelRouter = createModelProxy();
 
   async function handle(request, env = {}) {
     const url = new URL(request.url), now = env.now ?? Date.now();
@@ -66,6 +85,7 @@ export function createIssuer({ issuerUrl, allowedOrigins = [], allowedAudiences,
     const reply = (b, st = 200) => json(b, st, cors);
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
     if (!limiter.allow(clientKey(request), now)) return reply({ error: "rate_limited" }, 429);
+    if (request.method === "GET" && url.pathname === "/api/health") return reply(await healthReport(now));
     const db = env.DB;
     if (!db || !env.ISSUER_PRIVATE_JWK) return reply({ error: "misconfigured", reason: "issuer is not configured" }, 500);
     const p = url.pathname, m = request.method;
@@ -79,6 +99,11 @@ export function createIssuer({ issuerUrl, allowedOrigins = [], allowedAudiences,
         return reply({ jti, revoked: !!r });
       }
       if (m === "GET" && p === "/api/audit") return reply({ service: "issuer", events: await readAudit(db, "issuer", Number(url.searchParams.get("limit")) || 50) });
+
+      // Publisher-funded model router (spec §4). The page calls this with no key; the
+      // project key is added here. A visitor's own key goes to llm_router.byok_router.
+      if (m === "GET" && p === "/api/llm/v1/models") return reply(modelsReply(env));
+      if (m === "POST" && p === "/api/llm/v1/chat/completions") return modelRouter({ request, env, db, raw, reply, cors });
 
       if (m === "POST" && p === "/api/session") {
         const { value } = { value: parseBody(raw).value };
