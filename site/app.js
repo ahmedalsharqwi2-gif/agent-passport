@@ -119,11 +119,20 @@ function stepsList(steps) {
 
 async function checkHealth() {
   const el = $("#health"); el.replaceChildren();
-  for (const [name, url] of [["Issuer", ISSUER + "/api/jwks"], ["Passport Travel", SERVICES.travel + "/api/info"], ["Passport Documents", SERVICES.documents + "/api/info"]]) {
-    const pill = h("span", { class: "pill" }, name + ": checking"); el.append(pill);
-    try { const r = await fetch(url); pill.textContent = `${name}: ${r.ok ? "online" : "HTTP " + r.status}`; pill.className = "pill " + (r.ok ? "ok" : "bad"); }
-    catch { pill.textContent = name + ": unreachable"; pill.className = "pill bad"; }
-  }
+  const names = [["Issuer", ISSUER], ["Passport Travel", SERVICES.travel], ["Passport Documents", SERVICES.documents]];
+  const pills = new Map(names.map(([name]) => { const pill = h("span", { class: "pill" }, name + ": checking"); el.append(pill); return [name, pill]; }));
+  const set = (name, ok, text) => { const pill = pills.get(name); if (!pill) return; pill.textContent = `${name}: ${text}`; pill.className = "pill " + (ok ? "ok" : "bad"); };
+  // One same-origin request. The page must not reach a partner origin before the visitor
+  // agrees to contact it, so the issuer checks the services and this reads its answer.
+  try {
+    const r = await fetch(ISSUER + "/api/health", { cache: "no-store" });
+    const body = await r.json();
+    set("Issuer", r.ok, r.ok ? "online" : "HTTP " + r.status);
+    for (const s of body.services || []) {
+      const name = s.origin === SERVICES.travel ? "Passport Travel" : s.origin === SERVICES.documents ? "Passport Documents" : String(s.origin);
+      set(name, !!s.ok, s.status);
+    }
+  } catch { for (const name of pills.keys()) set(name, false, "status unavailable"); }
 }
 
 function renderAgents(page) {
