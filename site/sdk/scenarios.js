@@ -97,11 +97,13 @@ export const SCENARIOS = [
   } },
 ];
 
-export async function runAll(client, ids) {
+export async function runAll(client, ids, { onProgress } = {}) {
   const n = Math.random().toString(36).slice(2, 8);
+  const queue = SCENARIOS.filter((s) => !ids || ids.includes(s.id));
   const out = [];
-  for (const s of SCENARIOS) {
-    if (ids && !ids.includes(s.id)) continue;
+  for (const [i, s] of queue.entries()) {
+    // Reported before the scenario runs, so the page can name the one in flight and count the ones already done.
+    onProgress?.({ index: i + 1, total: queue.length, scenario: s, done: out.length, passed: out.filter((r) => r.pass).length });
     try { out.push({ id: s.id, title: s.title, expect: s.expect, ...(await s.run(client, n)) }); }
     catch (e) { out.push({ id: s.id, title: s.title, expect: s.expect, pass: false, reason: "scenario error: " + e.message, steps: [] }); }
   }
