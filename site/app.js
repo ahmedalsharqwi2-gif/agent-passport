@@ -155,12 +155,21 @@ function renderPlayground(page) {
     slot.append(...[badge(r.pass, r.pass ? "PASS" : "FAIL"), ` HTTP ${r.http ?? "-"} · ${r.reason || ""}`, r.origin ? h("p", { class: "mono" }, "Answered by " + r.origin) : null, r.steps?.length ? stepsList(r.steps) : null].filter(Boolean));
   };
   for (const s of SCENARIOS) {
-    list.append(h("li", { class: "scenario" }, h("div", { class: "sc-head" }, h("strong", {}, `${s.id}. ${s.title}`), h("button", { class: "small", type: "button", onclick: async (e) => { e.target.disabled = true; const [r] = await runAll(page.c, [s.id]); results.set(s.id, r); draw(s); e.target.disabled = false; page.changed(); } }, "Run")), h("p", { class: "expect" }, "Expected: " + s.expect), h("div", { id: `sc-${s.id}-out`, class: "sc-out", "aria-live": "polite" })));
+    list.append(h("li", { class: "scenario", id: `sc-row-${s.id}` }, h("div", { class: "sc-head" }, h("strong", {}, `${s.id}. ${s.title}`), h("button", { class: "small", type: "button", onclick: async (e) => { e.target.disabled = true; const [r] = await runAll(page.c, [s.id]); results.set(s.id, r); draw(s); e.target.disabled = false; page.changed(); } }, "Run")), h("p", { class: "expect" }, "Expected: " + s.expect), h("div", { id: `sc-${s.id}-out`, class: "sc-out", "aria-live": "polite" })));
   }
   $("#run-all").onclick = async (e) => {
-    e.target.disabled = true; const sum = $("#play-summary"); sum.textContent = "Running 13 scenarios against live services…";
-    const res = await runAll(page.c); for (const r of res) results.set(r.id, r); for (const s of SCENARIOS) draw(s);
-    const pass = res.filter((r) => r.pass).length; sum.replaceChildren(badge(pass === 13, `${pass} of 13 as expected`), " Scenarios 8 and 9 use a scripted owner decision made with this browser's owner key. Real human approval is in the Approvals section.");
+    e.target.disabled = true; const sum = $("#play-summary"), bar = $("#play-progress");
+    const total = SCENARIOS.length, rows = [...document.querySelectorAll("#scenarios .scenario")];
+    const mark = (id) => { for (const li of rows) li.classList.toggle("running", li.id === `sc-row-${id}`); };
+    bar.max = total; bar.value = 0; bar.hidden = false; mark(null);
+    sum.textContent = `Running 0 of ${total}…`;
+    const res = await runAll(page.c, null, { onProgress: ({ index, total: count, scenario, done, passed }) => {
+      bar.value = done; mark(scenario.id);
+      sum.textContent = `Running scenario ${index} of ${count}: ${scenario.title}… (${done} done, ${passed} as expected)`;
+    } });
+    for (const r of res) results.set(r.id, r); for (const s of SCENARIOS) draw(s);
+    mark(null); bar.value = total;
+    const pass = res.filter((r) => r.pass).length; sum.replaceChildren(badge(pass === total, `${pass} of ${total} as expected`), " Scenarios 8 and 9 use a scripted owner decision made with this browser's owner key. Real human approval is in the Approvals section.");
     e.target.disabled = false; page.changed();
   };
 }
