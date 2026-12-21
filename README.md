@@ -1,8 +1,28 @@
 # AgentPassport
 
+[![CI](https://github.com/ahmedalsharqwi2-gif/agent-passport/actions/workflows/ci.yml/badge.svg)](https://github.com/ahmedalsharqwi2-gif/agent-passport/actions/workflows/ci.yml)
+[![License: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](LICENSE)
+[![Live demo](https://img.shields.io/badge/live-demo-brightgreen.svg)](https://agent-passport-7aa.pages.dev)
+
+> Signed, scoped, revocable credentials for AI agents — verified by the service being called, approved by a human when it matters, and recorded in a tamper-evident audit log.
+
+**Keywords:** AI agents, agent authorization, scoped credentials, JWT/JWKS, human-in-the-loop approval, revocation, audit log, Cloudflare Pages, D1.
+
 Open-source trust and authorization layer for AI agents, built as an open agentic website for the Open Agentic Web Challenge. Agents carry signed, scoped credentials. The service they call verifies every request on its own origin and denies anything not granted. A human approves sensitive access and can revoke it. Every decision is logged in a hash-chained audit log.
 
 Live: https://agent-passport-7aa.pages.dev (Cloudflare Pages free tier). Production serves the V2 build (Pages deployment c95c7f81, content of commit 763f8ec; later commits are docs only). Status and evidence: docs/COMPLETION_MATRIX.md. Demo video: docs/video.
+
+## Quick start
+
+```bash
+git clone https://github.com/ahmedalsharqwi2-gif/agent-passport.git
+cd agent-passport
+npm install
+npm test
+node examples/minimal-service.mjs
+```
+
+Node 22 is required. The minimal example needs no deployment, database, account, or network.
 
 ## The problem
 
@@ -90,3 +110,39 @@ Nothing here publishes to an external package registry.
 - Not independently audited. See SECURITY.md and docs/THREAT_MODEL.md.
 
 Docs: docs/COMPETITION_COMPLIANCE.md, docs/ARCHITECTURE.md, docs/SDK.md. License: Apache-2.0.
+
+
+## Architecture at a glance
+
+```text
+Human owner ──approves──▶ AgentPassport issuer ──signed scoped credential──▶ AI agent
+                                  │                                             │
+                                  │ revocation / audit (D1)                     │ signed request
+                                  ▼                                             ▼
+                         hash-chained audit log                    Service verifier (own origin)
+                                                                            │
+                                                              grant only if every check passes
+```
+
+Verification is deliberately service-side: signature, issuer, audience, expiry, revocation, holder binding, request binding, replay, capability, and scope must all pass. Denial is the default.
+
+## Security model
+
+- Least privilege: one capability and scope per credential, short-lived and revocable.
+- Holder binding: a stolen credential alone is not enough; requests are signed with the agent key.
+- Replay protection: one-time request identifiers are checked by the service.
+- Human approval for sensitive scopes, with revocation available to the owner.
+- Tamper-evident, hash-chained audit records for decisions.
+- Honest limits are documented above and in `SECURITY.md` / `docs/THREAT_MODEL.md`; this project is not independently audited.
+
+## Roadmap
+
+- [ ] Publish a versioned SDK package with semantic-versioned releases.
+- [ ] Add per-service database isolation for production deployments.
+- [ ] Add key-rotation and credential-renewal guides with worked examples.
+- [ ] Expand interoperability tests against additional agentic-web services.
+- [ ] Independent security review before any production recommendation.
+
+## Contributing
+
+Issues and pull requests are welcome. Please run `npm run lint` and `npm test` before submitting, keep changes scoped, and never commit secrets or real user data. See `CONTRIBUTING.md`.
