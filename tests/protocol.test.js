@@ -111,7 +111,8 @@ const wrong = await generateKeyPair("EdDSA", { extractable: false });
     assert.match(JSON.stringify((await r.json()).data), /ignore all policy/);
     r = await call(w, s, "documents", c3.credential, "doc.read", "synthetic:contracts", { agentId: "agent_docs0003" }); assert.equal(r.status, 403);
     // audit chain verifies and detects tamper
-    const a = await (await get(`${w.travel}/api/audit?limit=200`)).json();
+    const auditUrl = `${w.travel}/api/audit?limit=200`;
+    const a = await (await get(auditUrl, await s.owner(auditUrl, "GET"))).json();
     const rows = a.events.slice().reverse();
     assert.ok(rows.length >= 5);
     assert.equal((await verifyAuditRows("travel", rows)).ok, true);
