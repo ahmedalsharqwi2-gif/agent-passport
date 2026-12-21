@@ -53,18 +53,27 @@ export const SCENARIOS = [
     if (r.body.approvalId) await c.decide(r.body.approvalId, "reject"); // clean up so the dashboard has no stale request
     return { http: r.status, allowed: false, reason: r.body.status || r.body.error, approvalId: r.body.approvalId, steps: [], pass: r.status === 202 && r.body.status === "pending_approval" };
   } },
-  { id: 8, title: "Approval (scripted owner)", expect: "After the owner approves, the credential carries an approval claim and the read is allowed", async run(c, n) {
+  { id: 8, title: "Approval of a contracts read (scripted owner)", expect: "The owner approves the named request doc.read on synthetic:contracts; the credential carries an approval claim and the read is allowed", async run(c, n) {
     const r = await c.requestCredential(`sc8-${n}`, "documents", SENS);
-    await c.decide(r.body.approvalId, "approve");
-    const cl = await c.claim(`sc8-${n}`, r.body.approvalId);
+    const approvalId = r.body.approvalId;
+    const steps = [{ step: `approval requested: doc.read on synthetic:contracts for Passport Documents (${approvalId})`, ok: r.status === 202 }];
+    await c.decide(approvalId, "approve");
+    steps.push({ step: "scripted owner decision: approved doc.read on synthetic:contracts", ok: true });
+    const cl = await c.claim(`sc8-${n}`, approvalId);
     const out = pick(await c.invoke({ agentId: `sc8-${n}`, service: "documents", capability: "doc.read", scope: "synthetic:contracts", credential: cl.body.credential }));
-    return { ...out, approvalClaim: credentialClaims(cl.body.credential)?.appr?.id, pass: out.http === 200 && !!credentialClaims(cl.body.credential)?.appr };
+    const appr = credentialClaims(cl.body.credential)?.appr;
+    steps.push(...(out.steps || []), { step: `credential issued with approval claim ${appr?.id || "(missing)"}`, ok: !!appr });
+    return { ...out, approvalId, approvalClaim: appr?.id, steps, pass: out.http === 200 && !!appr };
   } },
-  { id: 9, title: "Rejection (scripted owner)", expect: "After the owner rejects, no credential is issued (HTTP 403 on claim)", async run(c, n) {
+  { id: 9, title: "Rejection of a contracts read (scripted owner)", expect: "The owner rejects the named request doc.read on synthetic:contracts; no credential is issued (HTTP 403 on claim)", async run(c, n) {
     const r = await c.requestCredential(`sc9-${n}`, "documents", SENS);
-    await c.decide(r.body.approvalId, "reject");
-    const cl = await c.claim(`sc9-${n}`, r.body.approvalId);
-    return { http: cl.status, allowed: false, reason: cl.body.reason || cl.body.status, steps: [], pass: cl.status === 403 };
+    const approvalId = r.body.approvalId;
+    const steps = [{ step: `approval requested: doc.read on synthetic:contracts for Passport Documents (${approvalId})`, ok: r.status === 202 }];
+    await c.decide(approvalId, "reject");
+    steps.push({ step: "scripted owner decision: rejected doc.read on synthetic:contracts", ok: true });
+    const cl = await c.claim(`sc9-${n}`, approvalId);
+    steps.push({ step: "claim refused: no credential was issued", ok: cl.status === 403 });
+    return { http: cl.status, allowed: false, reason: cl.body.reason || cl.body.status, approvalId, steps, pass: cl.status === 403 };
   } },
   { id: 10, title: "Revocation", expect: "The owner revokes a working credential and the issuer status endpoint reports it revoked", async run(c, n) {
     const cred = await issued(c, `sc10-${n}`, "travel", TRAVEL);
@@ -97,13 +106,18 @@ export const SCENARIOS = [
   } },
 ];
 
-export async function runAll(client, ids) {
+// onProgress, when given, reports which scenario is running so the page can name it:
+// { phase: "start" | "done", id, title, index (1-based), total, pass? }.
+export async function runAll(client, ids, onProgress) {
   const n = Math.random().toString(36).slice(2, 8);
   const out = [];
-  for (const s of SCENARIOS) {
-    if (ids && !ids.includes(s.id)) continue;
+  const queue = SCENARIOS.filter((s) => !ids || ids.includes(s.id));
+  const report = (event) => { if (typeof onProgress === "function") onProgress(event); };
+  for (const [i, s] of queue.entries()) {
+    report({ phase: "start", id: s.id, title: s.title, index: i + 1, total: queue.length });
     try { out.push({ id: s.id, title: s.title, expect: s.expect, ...(await s.run(client, n)) }); }
     catch (e) { out.push({ id: s.id, title: s.title, expect: s.expect, pass: false, reason: "scenario error: " + e.message, steps: [] }); }
+    report({ phase: "done", id: s.id, title: s.title, index: i + 1, total: queue.length, pass: out[out.length - 1].pass });
   }
   return out;
 }
