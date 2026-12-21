@@ -67,4 +67,12 @@ Four holes found by reading the code rather than the docs, each closed with a te
 | An owner session could issue a credential under another session's agent id, because the subject was a free string with no key binding | `agents` table: one id, one key thumbprint, one session. Another session gets 409 `agent_id_taken`; the owning session may still rotate its key | "an agent id is bound to one key and one owner session" |
 | `hosted_runs.agent_private_jwk` stored the agent's private key as plaintext JWK JSON in D1 | sealed with AES-GCM under a key derived from a server secret (`site/sdk/hosted.js`, `sealJwk` / `openJwk`); a legacy plaintext row is read once and re-sealed on the next write | "hosted agent private keys are sealed at rest and still usable" |
 
-Known gap left open: the two partner services still serve their own `/api/audit` publicly (decision, reason, capability, scope, agent id). Their page renders it and the rows are hash-chained, so redacting a field would break the published chain. Closing it needs either an owner proof on the services or a server-computed chain check on a redacted view.
+### Second pass: the services' own audit log
+
+The two partner services had the same hole on their own origin: `GET /api/audit` returned decision, reason, capability, scope and agent id to anyone.
+
+- `GET /api/audit` on travel and documents now requires an owner proof, verified against the shared `sessions` table (`site/sdk/service.js`, `owner()`). A deployment whose service has its own database fails closed: no session row, no read. Test: "a service's audit log needs an owner proof".
+- New public `GET /api/chain` answers only `length`, `first`, `last`, `valid` and a timestamp: the whole chain re-checked row by row, with no agent, capability, scope, decision or request id in the response. Tests: "the public chain proof shows integrity without identity" and "the public chain proof turns invalid when a row is edited".
+- The partner pages show that proof (valid or broken, number of decisions, first and last hash) instead of the per-decision table, and the assistant text no longer promises audit entries.
+
+This does not make the log public again: it publishes that the log is intact, not what is in it. A reader can still export the last hash and compare it later.
