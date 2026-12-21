@@ -96,6 +96,7 @@ video/                    demo recording sources
 2. `node scripts/gen-issuer-key.mjs /tmp/issuer.jwk.json`, put the printed public JWK in `site/.well-known/jwks.json`, upload the private file as the `ISSUER_PRIVATE_JWK` Pages secret, then delete it.
 3. Main project: bind D1 as `DB`; set `APP_ORIGINS` and `SERVICE_ORIGINS`.
 4. `node scripts/build-services.mjs`, then deploy `dist/travel` and `dist/documents` as two Pages projects with `DB`, `ISSUER_URL` and `APP_ORIGINS`.
+   Both projects are connected to this repository: the production branch is `dev/v2`, the build command is `node scripts/build-services.mjs` and the output directory is `dist/travel` or `dist/documents`, so a push to `dev/v2` deploys them.
 
 Nothing here publishes to an external package registry.
 
