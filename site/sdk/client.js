@@ -43,8 +43,8 @@ export class AgentPassportClient {
     const r = await this.fetch(this.issuer + path, { method: "POST", headers: { "content-type": "application/json", ...headers }, body: JSON.stringify(body) });
     return { status: r.status, body: await r.json().catch(() => ({})) };
   }
-  async ownerRequest(method, path, body) {
-    const url = this.issuer + path, text = method === "POST" ? JSON.stringify(body ?? {}) : "";
+  async ownerRequest(method, path, body, base = this.issuer) {
+    const url = base + path, text = method === "POST" ? JSON.stringify(body ?? {}) : "";
     const proof = await signOwnerProof({ ownerKey: this.owner.key, sessionId: this.owner.sessionId, ownerKid: this.owner.kid, method, url, body: text });
     const r = await this.fetch(url, { method, headers: { "content-type": "application/json", "x-session": this.owner.sessionId, "x-owner-proof": proof }, body: method === "POST" ? text : undefined });
     return { status: r.status, body: await r.json().catch(() => ({})) };
@@ -83,9 +83,14 @@ export class AgentPassportClient {
   async status(jti) { return (await this.fetch(`${this.issuer}/api/status?jti=${encodeURIComponent(jti)}`)).json(); }
   async info(service) { return (await this.fetch(`${this.services[service]}/api/info`)).json(); }
   async audit(service) {
-    // The issuer's audit log names every agent, grant and approval: it needs the owner's signature.
-    if (service === "issuer") return (await this.ownerRequest("GET", "/api/audit?limit=200")).body;
-    return (await this.fetch(`${this.services[service]}/api/audit?limit=200`)).json();
+    // The audit log names agents, grants and approvals: every origin needs the owner's signature.
+    const base = service === "issuer" ? this.issuer : this.services[service];
+    return (await this.ownerRequest("GET", "/api/audit?limit=200", undefined, base)).body;
+  }
+  // Public proof that a service's decision log is intact. Carries no identity.
+  async chain(service) {
+    const base = service === "issuer" ? this.issuer : this.services[service];
+    return (await this.fetch(`${base}/api/chain`)).json();
   }
 
   // Signed call to a service. Options let the playground build deliberately bad requests.
