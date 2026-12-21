@@ -73,8 +73,9 @@
 
     <section id="playground" aria-labelledby="pg-h">
       <h2 id="pg-h">Playground: 13 scenarios</h2>
-      <p>Each scenario makes real signed HTTP calls to the issuer and the partner services. The expected outcome is written first, and PASS means the service did what is expected.</p>
+      <p>Each scenario makes real signed HTTP calls to the issuer and the partner services. The expected outcome is written first, and PASS means the service did what is expected. While a run is in progress the page names the scenario it is on, here and on that scenario's row.</p>
       <div class="row"><button id="run-all" type="button">Run all 13</button><span id="play-summary" role="status"></span></div>
+      <p id="play-now" class="play-now" role="status" hidden></p>
       <ol id="scenarios" class="scenarios"></ol>
     </section>
 

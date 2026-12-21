@@ -149,18 +149,38 @@ function renderAgents(page) {
 function renderPlayground(page) {
   const list = $("#scenarios"); list.replaceChildren();
   const results = new Map();
+  const nowLine = $("#play-now");
+  // Which scenario is running, by name: the line under the button and the row itself both say it.
+  const setNow = (text) => { if (!nowLine) return; nowLine.textContent = text || ""; nowLine.hidden = !text; };
+  const setRowState = (id, running) => {
+    const row = document.getElementById(`sc-${id}-row`); if (!row) return;
+    row.classList.toggle("running", running);
+    const pill = row.querySelector(".run-state");
+    if (pill) { pill.textContent = running ? "running…" : ""; pill.hidden = !running; }
+  };
   const draw = (s) => {
     const r = results.get(s.id), slot = $(`#sc-${s.id}-out`); slot.replaceChildren();
     if (!r) return;
     slot.append(...[badge(r.pass, r.pass ? "PASS" : "FAIL"), ` HTTP ${r.http ?? "-"} · ${r.reason || ""}`, r.origin ? h("p", { class: "mono" }, "Answered by " + r.origin) : null, r.steps?.length ? stepsList(r.steps) : null].filter(Boolean));
   };
+  const runOne = async (s) => {
+    setNow(`Running scenario ${SCENARIOS.indexOf(s) + 1} of ${SCENARIOS.length}: ${s.title}`);
+    setRowState(s.id, true);
+    try { const [r] = await runAll(page.c, [s.id]); results.set(s.id, r); draw(s); }
+    finally { setRowState(s.id, false); setNow(""); page.changed(); }
+  };
   for (const s of SCENARIOS) {
-    list.append(h("li", { class: "scenario" }, h("div", { class: "sc-head" }, h("strong", {}, `${s.id}. ${s.title}`), h("button", { class: "small", type: "button", onclick: async (e) => { e.target.disabled = true; const [r] = await runAll(page.c, [s.id]); results.set(s.id, r); draw(s); e.target.disabled = false; page.changed(); } }, "Run")), h("p", { class: "expect" }, "Expected: " + s.expect), h("div", { id: `sc-${s.id}-out`, class: "sc-out", "aria-live": "polite" })));
+    list.append(h("li", { class: "scenario", id: `sc-${s.id}-row` }, h("div", { class: "sc-head" }, h("strong", {}, `${s.id}. ${s.title}`), h("span", { class: "run-state", hidden: true }, ""), h("button", { class: "small", type: "button", onclick: (e) => { const b = e.target; b.disabled = true; runOne(s).finally(() => { b.disabled = false; }); } }, "Run")), h("p", { class: "expect" }, "Expected: " + s.expect), h("div", { id: `sc-${s.id}-out`, class: "sc-out", "aria-live": "polite" })));
   }
   $("#run-all").onclick = async (e) => {
-    e.target.disabled = true; const sum = $("#play-summary"); sum.textContent = "Running 13 scenarios against live services…";
-    const res = await runAll(page.c); for (const r of res) results.set(r.id, r); for (const s of SCENARIOS) draw(s);
-    const pass = res.filter((r) => r.pass).length; sum.replaceChildren(badge(pass === 13, `${pass} of 13 as expected`), " Scenarios 8 and 9 use a scripted owner decision made with this browser's owner key. Real human approval is in the Approvals section.");
+    e.target.disabled = true; const sum = $("#play-summary"); sum.textContent = `Running ${SCENARIOS.length} scenarios against live services…`;
+    const res = await runAll(page.c, null, (p) => {
+      if (p.phase === "start") { setNow(`Running scenario ${p.index} of ${p.total}: ${p.title}`); setRowState(p.id, true); }
+      else { setRowState(p.id, false); }
+    });
+    for (const r of res) results.set(r.id, r); for (const s of SCENARIOS) draw(s);
+    setNow("");
+    const pass = res.filter((r) => r.pass).length; sum.replaceChildren(badge(pass === SCENARIOS.length, `${pass} of ${SCENARIOS.length} as expected`), " Scenarios 8 and 9 use a scripted owner decision made with this browser's owner key. Real human approval is in the Approvals section.");
     e.target.disabled = false; page.changed();
   };
 }
