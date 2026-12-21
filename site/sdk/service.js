@@ -1,7 +1,9 @@
 // Service-side authorization boundary for a demo service (Passport Travel, Passport Documents).
 // Enforcement happens here, on the service's own origin, not in the caller's browser.
-import { verifyHttpRequest } from "./protocol.js";
-import { json, corsHeaders, RateLimiter, clientKey, readJson, appendAudit, readAudit } from "./http.js";
+import { verifyHttpRequest, verifyOwnerProof } from "./protocol.js";
+import { json, corsHeaders, RateLimiter, clientKey, readJson, appendAudit, readAudit, verifyAuditRows } from "./http.js";
+
+const SESSION_ID = /^[A-Za-z0-9_-]{8,64}$/;
 
 const jwksCache = { at: 0, value: null, url: "" };
 
@@ -30,6 +32,23 @@ export function createService({ id, name, catalog, resources, issuerUrl, allowed
     } catch { return "unavailable"; }
   }
 
+  // The audit log names agents, capabilities and scopes: the owner signs a read. The owner's public key comes from the
+  // issuer's session table, which this deployment shares (see docs/THREAT_MODEL.md). With a separate database it fails closed.
+  async function owner(request, db, raw, now) {
+    const sid = request.headers.get("x-session") || "", proof = request.headers.get("x-owner-proof") || "";
+    if (!SESSION_ID.test(sid) || proof.length < 20 || proof.length > 2000) return null;
+    const row = await db.prepare("SELECT owner_jwk FROM sessions WHERE id = ?").bind(sid).first();
+    if (!row) return null;
+    const ok = await verifyOwnerProof(proof, {
+      ownerJwk: JSON.parse(row.owner_jwk), sessionId: sid, method: request.method, url: request.url, body: raw, now,
+      claimNonce: async (jti, exp) => {
+        const r = await db.prepare("INSERT OR IGNORE INTO nonces (service, jti, exp) VALUES (?, ?, ?)").bind(id + ":owner", jti, exp).run();
+        return (r.meta?.changes ?? r.changes) === 1;
+      },
+    });
+    return ok ? sid : null;
+  }
+
   return async function handle(request, env = {}) {
     const url = new URL(request.url);
     const now = env.now ?? Date.now();
@@ -45,7 +64,25 @@ export function createService({ id, name, catalog, resources, issuerUrl, allowed
         return reply({ service: id, name, audience: url.origin, issuer: issuerUrl, capabilities: catalog, enforcement: "Requests are verified on this service's own origin: signature, issuer, audience, expiry, revocation, holder binding, replay, capability, scope and human-approval claim. Deny by default.", synthetic: true });
       }
       if (request.method === "GET" && url.pathname === "/api/audit") {
+        const sid = await owner(request, db, "", now);
+        if (!sid) return reply({ error: "unauthorized", reason: "owner proof required to read the audit log" }, 401);
         return reply({ service: id, events: await readAudit(db, id, Number(url.searchParams.get("limit")) || 50) });
+      }
+      // Public proof that the decision log is intact: length, first and last hash, and the result of re-checking it.
+      // It carries no agent, capability, scope or decision detail.
+      if (request.method === "GET" && url.pathname === "/api/chain") {
+        const { results } = await db.prepare("SELECT seq, ts, event, prev, hash FROM audit WHERE service = ? ORDER BY seq ASC LIMIT 5000").bind(id).all();
+        const rows = results.map((r) => ({ ...r, event: JSON.parse(r.event) }));
+        const check = await verifyAuditRows(id, rows);
+        return reply({
+          service: id,
+          length: rows.length,
+          first: rows.length ? rows[0].hash : null,
+          last: rows.length ? rows[rows.length - 1].hash : null,
+          valid: check.ok,
+          note: "Public proof only. Which agent asked for what is in the owner-only log.",
+          checked: new Date(now).toISOString(),
+        });
       }
       if (request.method === "POST" && url.pathname === "/api/invoke") {
         const { text, value } = await readJson(request);
