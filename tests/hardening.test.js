@@ -3,7 +3,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { generateKeyPair, exportJWK } from "../site/vendor/jose/index.js";
-import { signOwnerProof, thumbprint } from "../site/sdk/protocol.js";
+import { signOwnerProof, signHttpRequest, thumbprint } from "../site/sdk/protocol.js";
 import { isSealedJwk } from "../site/sdk/hosted.js";
 import { startWorld } from "./helpers/world.js";
 
@@ -18,7 +18,14 @@ async function session(w) {
   const agent = await generateKeyPair("EdDSA", { extractable: true });
   const agentJwk = await exportJWK(agent.publicKey);
   const headers = async (url, method, body = "") => ({ "x-session": sessionId, "x-owner-proof": await signOwnerProof({ ownerKey: ok.privateKey, sessionId, ownerKid, method, url, body }) });
-  return { sessionId, agentJwk, headers };
+  const kid = await thumbprint(agentJwk);
+  // One signed call to a service with a credential this session holds.
+  const invoke = async (w, svc, credential, { agentId, capability = "trip.search", scope = "eu" } = {}) => {
+    const url = `${w[svc]}/api/invoke`, body = JSON.stringify({ capability, scope, params: {} });
+    const token = await signHttpRequest({ agentKey: agent.privateKey, agentId, agentKid: kid, audience: w[svc], method: "POST", url, credential, capability, scope, body });
+    return fetch(url, { method: "POST", headers: { authorization: `AgentPassport ${token}`, "content-type": "application/json" }, body });
+  };
+  return { sessionId, agentJwk, headers, invoke };
 }
 
 test("the issuer audit log needs an owner proof", async () => {
@@ -118,5 +125,62 @@ test("hosted agent private keys are sealed at rest and still usable", async () =
     const readUrl = `${w.issuer}/api/hosted/runs/${run.runId}`;
     const read = await (await get(readUrl, await s.headers(readUrl, "GET"))).text();
     assert.ok(!read.includes("agent_private_jwk") && !/"d"\s*:/.test(read));
+  } finally { await w.close(); }
+});
+
+test("a service's audit log needs an owner proof", async () => {
+  const w = await startWorld();
+  try {
+    const s = await session(w);
+    const body = { agentId: "agent_svc_audit01", agentJwk: s.agentJwk, audience: w.travel, capabilities: [{ name: "trip.search", scopes: ["eu"] }] };
+    const issued = await (await post(`${w.issuer}/api/credentials`, body, await s.headers(`${w.issuer}/api/credentials`, "POST", JSON.stringify(body)))).json();
+    assert.equal((await s.invoke(w, "travel", issued.credential, { agentId: "agent_svc_audit01" })).status, 200);
+    for (const svc of ["travel", "documents"]) {
+      const anon = await get(`${w[svc]}/api/audit?limit=50`);
+      assert.equal(anon.status, 401, svc + " audit must refuse an anonymous read");
+      assert.equal((await anon.json()).events, undefined);
+    }
+    const url = `${w.travel}/api/audit?limit=50`;
+    const mine = await get(url, await s.headers(url, "GET"));
+    assert.equal(mine.status, 200);
+    assert.ok((await mine.json()).events.length > 0);
+  } finally { await w.close(); }
+});
+
+test("the public chain proof shows integrity without identity", async () => {
+  const w = await startWorld();
+  try {
+    const s = await session(w);
+    const body = { agentId: "agent_chain01", agentJwk: s.agentJwk, audience: w.travel, capabilities: [{ name: "trip.search", scopes: ["eu"] }] };
+    const issued = await (await post(`${w.issuer}/api/credentials`, body, await s.headers(`${w.issuer}/api/credentials`, "POST", JSON.stringify(body)))).json();
+    await s.invoke(w, "travel", issued.credential, { agentId: "agent_chain01" });
+    const chain = await (await get(`${w.travel}/api/chain`)).json();
+    assert.deepEqual(Object.keys(chain).sort(), ["checked", "first", "last", "length", "note", "service", "valid"]);
+    assert.equal(chain.valid, true);
+    assert.ok(chain.length > 0);
+    assert.match(chain.first, /^[0-9a-f]{64}$/);
+    assert.match(chain.last, /^[0-9a-f]{64}$/);
+    // Nothing about who did what: no agent id, no capability, no scope, no request id.
+    const text = JSON.stringify(chain);
+    for (const secret of ["agent_chain01", "trip.search", "eu", "jti", issued.jti]) assert.ok(!text.includes(secret), "chain proof leaks " + secret);
+    // The owner still reads the log itself.
+    const url = `${w.travel}/api/audit?limit=50`;
+    assert.equal((await get(url, await s.headers(url, "GET"))).status, 200);
+  } finally { await w.close(); }
+});
+
+test("the public chain proof turns invalid when a row is edited", async () => {
+  const w = await startWorld();
+  try {
+    const s = await session(w);
+    const body = { agentId: "agent_chain02", agentJwk: s.agentJwk, audience: w.travel, capabilities: [{ name: "trip.search", scopes: ["eu"] }] };
+    const issued = await (await post(`${w.issuer}/api/credentials`, body, await s.headers(`${w.issuer}/api/credentials`, "POST", JSON.stringify(body)))).json();
+    await s.invoke(w, "travel", issued.credential, { agentId: "agent_chain02" });
+    assert.equal((await (await get(`${w.travel}/api/chain`)).json()).valid, true);
+    // Rewrite one row the way a database owner could.
+    await w.DB.prepare("UPDATE audit SET event = ? WHERE service = 'travel' AND seq = 0").bind(JSON.stringify({ decision: "allow", reason: "edited" })).run();
+    const after = await (await get(`${w.travel}/api/chain`)).json();
+    assert.equal(after.length, 1);
+    assert.equal(after.valid, false);
   } finally { await w.close(); }
 });
