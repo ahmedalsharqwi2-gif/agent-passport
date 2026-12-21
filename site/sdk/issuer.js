@@ -5,7 +5,7 @@ import { issueBoundCredential, publicOnly, thumbprint, verifyOwnerProof, verifyA
 import { createHosted } from "./hosted.js";
 import { createModelProxy, modelsReply } from "./modelproxy.js";
 import { ALL_CAPABILITIES, MAX_TTL_SECONDS } from "./catalog.js";
-import { json, corsHeaders, RateLimiter, clientKey, parseBody, appendAudit, readAudit } from "./http.js";
+import { json, corsHeaders, RateLimiter, clientKey, parseBody, appendAudit, readAudit, bindAgent } from "./http.js";
 
 const ID = /^[A-Za-z0-9_-]{8,64}$/;
 
@@ -98,7 +98,12 @@ export function createIssuer({ issuerUrl, allowedOrigins = [], allowedAudiences,
         const r = await db.prepare("SELECT 1 AS x FROM revocations WHERE jti = ?").bind(jti).first();
         return reply({ jti, revoked: !!r });
       }
-      if (m === "GET" && p === "/api/audit") return reply({ service: "issuer", events: await readAudit(db, "issuer", Number(url.searchParams.get("limit")) || 50) });
+      // The audit log names every agent, the capabilities it was granted and every approval: owner only.
+      if (m === "GET" && p === "/api/audit") {
+        const sid = await owner(request, db, raw, now);
+        if (!sid) return reply({ error: "unauthorized", reason: "owner proof required to read the audit log" }, 401);
+        return reply({ service: "issuer", events: await readAudit(db, "issuer", Number(url.searchParams.get("limit")) || 50) });
+      }
 
       // Publisher-funded model router (spec §4). The page calls this with no key; the
       // project key is added here. A visitor's own key goes to llm_router.byok_router.
@@ -125,9 +130,13 @@ export function createIssuer({ issuerUrl, allowedOrigins = [], allowedAudiences,
         if (bad) return reply({ error: "bad_capabilities", reason: bad }, 400);
         const ttl = Math.min(Math.max(Number(value.ttlSeconds) || 300, 5), MAX_TTL_SECONDS);
         const agentJwk = publicOnly(value.agentJwk);
+        // An agent id belongs to one key and one owner session. Another session cannot issue under it.
+        const agentThumb = await thumbprint(agentJwk);
+        const binding = await bindAgent(db, value.agentId, sid, agentThumb, now);
+        if (!binding.ok) return reply({ error: "agent_id_taken", reason: binding.reason }, 409);
         if (sensitive(value.capabilities)) {
           const id = crypto.randomUUID();
-          await db.prepare("INSERT INTO approvals (id, session, agent_id, agent_thumb, audience, caps, ttl, status, created) VALUES (?, ?, ?, ?, ?, ?, ?, 'pending', ?)").bind(id, sid, value.agentId, await thumbprint(agentJwk), value.audience, JSON.stringify(value.capabilities), ttl, new Date(now).toISOString()).run();
+          await db.prepare("INSERT INTO approvals (id, session, agent_id, agent_thumb, audience, caps, ttl, status, created) VALUES (?, ?, ?, ?, ?, ?, ?, 'pending', ?)").bind(id, sid, value.agentId, agentThumb, value.audience, JSON.stringify(value.capabilities), ttl, new Date(now).toISOString()).run();
           await appendAudit(db, "issuer", { decision: "approval_requested", agent: value.agentId, aud: value.audience, caps: value.capabilities, approvalId: id }, now);
           return reply({ status: "pending_approval", approvalId: id }, 202);
         }
@@ -149,7 +158,10 @@ export function createIssuer({ issuerUrl, allowedOrigins = [], allowedAudiences,
       }
       let mm;
       if (m === "GET" && (mm = p.match(/^\/api\/approvals\/([0-9a-f-]{36})$/))) {
-        const r = await db.prepare("SELECT status FROM approvals WHERE id = ?").bind(mm[1]).first();
+        // The status of a request belongs to the owner session that made it.
+        const sid = await owner(request, db, raw, now);
+        if (!sid) return reply({ error: "unauthorized", reason: "owner proof required to read an approval" }, 401);
+        const r = await db.prepare("SELECT status FROM approvals WHERE id = ? AND session = ?").bind(mm[1], sid).first();
         return r ? reply({ id: mm[1], status: r.status }) : reply({ error: "not_found" }, 404);
       }
       if (m === "POST" && (mm = p.match(/^\/api\/approvals\/([0-9a-f-]{36})\/decision$/))) {
@@ -176,6 +188,9 @@ export function createIssuer({ issuerUrl, allowedOrigins = [], allowedAudiences,
         const row = await db.prepare("SELECT * FROM approvals WHERE id = ?").bind(String(value.approvalId || "")).first();
         if (!row) return reply({ error: "not_found" }, 404);
         if (!validAgentJwk(value.agentJwk) || await thumbprint(publicOnly(value.agentJwk)) !== row.agent_thumb) return reply({ error: "forbidden", reason: "key does not match the approved agent" }, 403);
+        // Approvals created before agent ids were bound get bound here, and a conflict still fails closed.
+        const claimed = await bindAgent(db, row.agent_id, row.session, row.agent_thumb, now);
+        if (!claimed.ok) return reply({ error: "agent_id_taken", reason: claimed.reason }, 409);
         if (row.status === "pending") return reply({ status: "pending_approval" }, 202);
         if (row.status === "rejected") return reply({ status: "rejected", reason: "the human rejected this request" }, 403);
         if (row.status !== "approved") return reply({ error: "conflict", reason: `already ${row.status}` }, 409);
@@ -194,6 +209,8 @@ export function createIssuer({ issuerUrl, allowedOrigins = [], allowedAudiences,
         const gj = JSON.parse(g.agent_jwk), aud = gj.aud;
         const okProof = await verifyAgentProof(proof, { agentJwk: publicOnly(gj), agentId: g.agent_id, method: m, url: request.url, body: raw, now, claimNonce: async (jti, exp) => { const r = await db.prepare("INSERT OR IGNORE INTO nonces (service, jti, exp) VALUES ('issuer', ?, ?)").bind(jti, exp).run(); return (r.meta?.changes ?? r.changes) === 1; } });
         if (!okProof) return reply({ error: "unauthorized", reason: "invalid agent proof" }, 401);
+        const grantBinding = await bindAgent(db, g.agent_id, g.session, th, now);
+        if (!grantBinding.ok) return reply({ error: "agent_id_taken", reason: grantBinding.reason }, 403);
         if (value.audience !== aud) { await appendAudit(db, "issuer", { decision: "agent_request_denied", agent: g.agent_id, reason: "audience outside the owner's grant" }, now); return reply({ status: "denied", reason: "audience is outside the owner's grant" }, 403); }
         const bad = validateCaps(value.capabilities);
         if (bad) return reply({ error: "bad_capabilities", reason: bad }, 400);
