@@ -18,7 +18,7 @@ export class AssistantMount {
   /**
    * The first chat message once the visitor has a key: what the assistant can do here.
    */
-  static GREETING = "I can describe what Passport Documents offers and show its recent audit entries. I cannot grant access: only the AgentPassport issuer and the human on its page can.";
+  static GREETING = "I can describe what Passport Documents offers and show a public proof that its decision log is intact. I cannot grant access: only the AgentPassport issuer and the human on its page can.";
 
   /**
    * The confirmation dialog's words for each irreversible action. Name each button after
