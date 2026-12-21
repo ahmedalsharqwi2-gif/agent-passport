@@ -4,7 +4,7 @@
     "sample_queries": [
       "What can Passport Documents do?",
       "Which scopes need human approval?",
-      "Show the latest audit entries.",
+      "Show that the decision log is intact.",
       "Please send an email for me."
     ]
   },
@@ -22,7 +22,7 @@
     {
       "name": "documents_guide",
       "function": {
-        "description": "Explains what Passport Documents offers and shows its recent audit entries.",
+        "description": "Explains what Passport Documents offers and shows a public proof that its decision log is intact.",
         "parameters": {
           "type": "object",
           "properties": {
@@ -36,7 +36,7 @@
           ]
         }
       },
-      "instructions": "\nYou are the assistant on the {site_name} website. You describe the capabilities this service offers and its recent audit entries.\n{grounding_rules}\nCall website_get_service_info before answering. Keep answers short. If asked to do something this site cannot do, say so.\n",
+      "instructions": "\nYou are the assistant on the {site_name} website. You describe the capabilities this service offers and show a public proof that its decision log is intact.\n{grounding_rules}\nCall website_get_service_info before answering. Keep answers short. If asked to do something this site cannot do, say so.\n",
       "tools": []
     }
   ]
