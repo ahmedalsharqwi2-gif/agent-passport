@@ -50,6 +50,30 @@ export async function appendAudit(db, service, event, now = Date.now()) {
   }
   throw new Error("audit append failed");
 }
+// Agent identity: an agent id is bound to exactly one key thumbprint. The session that bound it may rotate the
+// key; any other session is refused, so one owner's agent cannot be issued credentials under another owner's id.
+let agentsTableReady = false;
+export async function ensureAgentsTable(db) {
+  if (agentsTableReady) return;
+  await db.prepare("CREATE TABLE IF NOT EXISTS agents (id TEXT PRIMARY KEY, session TEXT NOT NULL, thumb TEXT NOT NULL, created TEXT NOT NULL)").run();
+  agentsTableReady = true;
+}
+export async function bindAgent(db, id, session, thumb, now = Date.now()) {
+  await ensureAgentsTable(db);
+  const row = await db.prepare("SELECT session, thumb FROM agents WHERE id = ?").bind(id).first();
+  if (!row) {
+    await db.prepare("INSERT OR IGNORE INTO agents (id, session, thumb, created) VALUES (?, ?, ?, ?)").bind(id, session, thumb, new Date(now).toISOString()).run();
+    return { ok: true, bound: true };
+  }
+  if (row.thumb === thumb) return { ok: true, bound: false };
+  if (row.session === session) {
+    // The owner session that bound this id may rotate its key.
+    await db.prepare("UPDATE agents SET thumb = ? WHERE id = ?").bind(thumb, id).run();
+    return { ok: true, bound: false, rotated: true };
+  }
+  return { ok: false, reason: "this agent id is bound to a different key" };
+}
+
 export async function readAudit(db, service, limit = 50) {
   const { results } = await db.prepare("SELECT seq, ts, event, prev, hash FROM audit WHERE service = ? ORDER BY seq DESC LIMIT ?").bind(service, Math.min(Math.max(limit | 0, 1), 200)).all();
   return results.map((r) => ({ seq: r.seq, ts: r.ts, event: JSON.parse(r.event), prev: r.prev, hash: r.hash }));
