@@ -83,8 +83,9 @@ export class AgentPassportClient {
   async status(jti) { return (await this.fetch(`${this.issuer}/api/status?jti=${encodeURIComponent(jti)}`)).json(); }
   async info(service) { return (await this.fetch(`${this.services[service]}/api/info`)).json(); }
   async audit(service) {
-    const base = service === "issuer" ? this.issuer : this.services[service];
-    return (await this.fetch(`${base}/api/audit?limit=200`)).json();
+    // The issuer's audit log names every agent, grant and approval: it needs the owner's signature.
+    if (service === "issuer") return (await this.ownerRequest("GET", "/api/audit?limit=200")).body;
+    return (await this.fetch(`${this.services[service]}/api/audit?limit=200`)).json();
   }
 
   // Signed call to a service. Options let the playground build deliberately bad requests.
