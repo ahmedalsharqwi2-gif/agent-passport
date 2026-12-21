@@ -2,7 +2,7 @@
 {
     "metadata": {
         "description": "Ask what Passport Documents offers and what it has recently allowed or denied.",
-        "sample_queries": ["What can Passport Documents do?", "Which scopes need human approval?", "Show the latest audit entries.", "Please send an email for me."]
+        "sample_queries": ["What can Passport Documents do?", "Which scopes need human approval?", "Show that the decision log is intact.", "Please send an email for me."]
     },
     "llm_config": { "model_name": "alibaba/qwen3.8-flash" },
     "max_steps": 6,
@@ -25,11 +25,11 @@ This site cannot do: send email, call third-party services, or run agents on oth
         {
             "name": "documents_guide",
             "function": {
-                "description": "Explains what Passport Documents offers and shows its recent audit entries.",
+                "description": "Explains what Passport Documents offers and shows a public proof that its decision log is intact.",
                 "parameters": { "type": "object", "properties": { "request": { "type": "string", "description": "The request in plain language." } }, "required": ["request"] }
             },
             "instructions": """
-You are the assistant on the {site_name} website. You describe the capabilities this service offers and its recent audit entries.
+You are the assistant on the {site_name} website. You describe the capabilities this service offers and show a public proof that its decision log is intact.
 {grounding_rules}
 Call website_get_service_info before answering. Keep answers short. If asked to do something this site cannot do, say so.
 """,
