@@ -4,7 +4,31 @@
 // and calls the service with signed requests. The service and the issuer decide; the model only chooses what to try.
 import { generateKeyPair, exportJWK, importJWK } from "../vendor/jose/index.js";
 import { signAgentProof, signHttpRequest, publicOnly, thumbprint } from "./protocol.js";
-import { appendAudit } from "./http.js";
+import { appendAudit, bindAgent } from "./http.js";
+
+// The hosted agent's private key is sealed at rest (AES-GCM, key derived from a server secret) so a reader of the
+// database alone cannot use the agent's identity. A legacy plaintext row is read once and re-sealed on the next write.
+const SEAL_PREFIX = "enc.v1.";
+const te = new TextEncoder(), td = new TextDecoder();
+const b64u = (bytes) => { let s = ""; for (const b of new Uint8Array(bytes)) s += String.fromCharCode(b); return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""); };
+const unb64u = (s) => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0));
+export const isSealedJwk = (v) => typeof v === "string" && v.startsWith(SEAL_PREFIX);
+async function sealKey(env) {
+  const material = env.HOSTED_KEY_ENC_SECRET || env.ISSUER_PRIVATE_JWK || "";
+  if (!material) throw new Error("no server secret available to seal agent keys");
+  const base = await crypto.subtle.importKey("raw", te.encode(material), "HKDF", false, ["deriveKey"]);
+  return crypto.subtle.deriveKey({ name: "HKDF", hash: "SHA-256", salt: te.encode("agent-passport/hosted-agent/v1"), info: te.encode("agent-private-jwk") }, base, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
+}
+export async function sealJwk(env, plaintext) {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const ct = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, await sealKey(env), te.encode(plaintext));
+  return SEAL_PREFIX + b64u(iv) + "." + b64u(ct);
+}
+export async function openJwk(env, stored) {
+  if (!isSealedJwk(stored)) return JSON.parse(stored);
+  const [iv, ct] = String(stored).slice(SEAL_PREFIX.length).split(".");
+  return JSON.parse(td.decode(await crypto.subtle.decrypt({ name: "AES-GCM", iv: unb64u(iv) }, await sealKey(env), unb64u(ct))));
+}
 
 const MAX_MODEL_CALLS_PER_RUN = 14, MAX_ROUNDS_PER_STEP = 8, MAX_RUNS_PER_SESSION = 5, MAX_STATE_BYTES = 90000;
 const DEFAULT_DAILY_CAP = 150;
@@ -95,8 +119,8 @@ export function createHosted({ issuerUrl, allowedAudiences, modelImpl, fetchImpl
     return null;
   }
 
-  async function agentKeys(run) {
-    const jwk = JSON.parse(run.agent_private_jwk);
+  async function agentKeys(env, run) {
+    const jwk = await openJwk(env, run.agent_private_jwk);
     return { key: await importJWK(jwk, "EdDSA"), pub: publicOnly(jwk), kid: await thumbprint(publicOnly(jwk)) };
   }
 
@@ -104,7 +128,7 @@ export function createHosted({ issuerUrl, allowedAudiences, modelImpl, fetchImpl
 
   // Tool execution. Each returns a plain object that goes back to the model and into the visible trace.
   async function execTool({ name, args, run, state, env, now, handle }) {
-    const origins = serviceOrigin(env), a = await agentKeys(run);
+    const origins = serviceOrigin(env), a = await agentKeys(env, run);
     const svc = args?.service;
     if (!["discover_service", "call_service", "request_credential", "check_approval"].includes(name)) return { ok: false, error: "unknown tool" };
     if (name !== "check_approval" && svc !== "travel") return { ok: false, error: "unknown service" };
@@ -197,7 +221,10 @@ export function createHosted({ issuerUrl, allowedAudiences, modelImpl, fetchImpl
       await db.prepare("INSERT OR REPLACE INTO agent_grants (thumb, session, agent_id, agent_jwk, auto, askable, expires, created) VALUES (?, ?, ?, ?, ?, ?, ?, ?)").bind(await thumbprint(pub), sid, agentId, JSON.stringify({ ...pub, aud }), JSON.stringify([{ name: "trip.search", scopes: ["eu"] }]), JSON.stringify([{ name: "trip.book", scopes: ["T-1", "T-2", "T-3"] }]), Math.floor(now / 1000) + 1800, new Date(now).toISOString()).run();
       await appendAudit(db, "issuer", { decision: "agent_grant", agent: agentId, aud, auto: "trip.search on eu", askable: "trip.book on T-1,T-2,T-3 (human approval)" }, now);
       const state = { contents: [], messages: [], trace: [], creds: [], pending: [], model: null };
-      await db.prepare("INSERT INTO hosted_runs (id, session, agent_id, agent_private_jwk, state, calls, created, updated) VALUES (?, ?, ?, ?, ?, 0, ?, ?)").bind(id, sid, agentId, JSON.stringify(priv), JSON.stringify(state), new Date(now).toISOString(), new Date(now).toISOString()).run();
+      const sealed = await sealJwk(env, JSON.stringify(priv));
+      const bound = await bindAgent(db, agentId, sid, await thumbprint(pub), now);
+      if (!bound.ok) return reply({ error: "agent_id_taken", reason: bound.reason }, 409);
+      await db.prepare("INSERT INTO hosted_runs (id, session, agent_id, agent_private_jwk, state, calls, created, updated) VALUES (?, ?, ?, ?, ?, 0, ?, ?)").bind(id, sid, agentId, sealed, JSON.stringify(state), new Date(now).toISOString(), new Date(now).toISOString()).run();
       await appendAudit(db, "issuer", { decision: "hosted_run_started", agent: agentId, session: sid.slice(0, 8) }, now);
       return reply({ runId: id, agentId, grant: { auto: "trip.search on eu", askable: "trip.book on T-1, T-2, T-3 (human approval)" } }, 201);
     }
@@ -205,6 +232,7 @@ export function createHosted({ issuerUrl, allowedAudiences, modelImpl, fetchImpl
     if (mm && RUN_ID.test(mm[1])) {
       const run = await db.prepare("SELECT * FROM hosted_runs WHERE id = ? AND session = ?").bind(mm[1], sid).first();
       if (!run) return reply({ error: "not_found" }, 404);
+      if (!isSealedJwk(run.agent_private_jwk)) run.agent_private_jwk = await sealJwk(env, run.agent_private_jwk); // migrate a legacy plaintext row
       const state = JSON.parse(run.state);
       if (m === "GET" && !mm[2]) return reply({ runId: run.id, agentId: run.agent_id, calls: run.calls, messages: state.messages, trace: state.trace, pending: state.pending });
       if (m === "POST" && mm[2]) {
@@ -216,11 +244,11 @@ export function createHosted({ issuerUrl, allowedAudiences, modelImpl, fetchImpl
         let out;
         try { out = await turn({ run, state, userText: msg, env, db, now, handle }); }
         catch (e) {
-          await db.prepare("UPDATE hosted_runs SET state = ?, calls = ?, updated = ? WHERE id = ?").bind(JSON.stringify(state), run.calls, new Date(now).toISOString(), run.id).run();
+          await db.prepare("UPDATE hosted_runs SET state = ?, calls = ?, agent_private_jwk = ?, updated = ? WHERE id = ?").bind(JSON.stringify(state), run.calls, run.agent_private_jwk, new Date(now).toISOString(), run.id).run();
           console.error("hosted model failure", e.providerStatus || "", String(e.providerBody || "").replace(/AIza[\w-]+/g, "[redacted]").slice(0, 200));
           return reply({ error: "model_failed", reason: String(e.message).replace(/model provider error/i, "model service error"), upstreamStatus: e.providerStatus || null }, e.status || 502);
         }
-        await db.prepare("UPDATE hosted_runs SET state = ?, calls = ?, updated = ? WHERE id = ?").bind(JSON.stringify(state), run.calls, new Date(now).toISOString(), run.id).run();
+        await db.prepare("UPDATE hosted_runs SET state = ?, calls = ?, agent_private_jwk = ?, updated = ? WHERE id = ?").bind(JSON.stringify(state), run.calls, run.agent_private_jwk, new Date(now).toISOString(), run.id).run();
         return reply({ text: out.text, trace: out.trace, calls: run.calls, stopped: out.stop, pending: state.pending });
       }
     }
