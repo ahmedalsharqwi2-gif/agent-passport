@@ -55,3 +55,16 @@ Scope: the issuer API (`site/sdk/issuer.js`), the two service verifiers (`site/s
 - Hosted AI agent: a hosted agent calls a real language model with a server-side key. The key lives in an environment secret, never in the repo or logs. The agent key pair and its state are stored in D1. A D1 reader could use that agent identity. Daily cap: 60 model calls per UTC day, then the endpoint refuses. A Cloudflare or model-provider outage returns an error and is retried only for the model call, never for service operations such as booking, approval or revocation.
 - Single-use: a credential is scoped to a capability and scope, for example trip.book on T-1. It is reusable until it expires or is revoked. One-time `jti` applies to each signed request, not to the credential. The product does not claim single-use credentials.
 - Not tested: a second independent operator, a hostile network path, or a manual screen-reader review. Firefox: page load and layout only, interactions were tested in Chrome.
+
+## Hardening pass (2026-12-21)
+
+Four holes found by reading the code rather than the docs, each closed with a test in `tests/hardening.test.js`:
+
+| Hole | Fix | Test |
+|---|---|---|
+| `GET /api/audit` on the issuer was public: it listed every agent, the capability and scope each was granted, every approval id and every revocation | the owner's signature is required (`site/sdk/issuer.js`, `owner()`); the page signs the read (`site/sdk/client.js`) | "the issuer audit log needs an owner proof" |
+| `GET /api/approvals/:id` returned any approval's status to anyone | owner proof plus the row's own session; another session gets 404, not 403, so the id is not confirmed | "an approval's status is visible only to the session that made it" |
+| An owner session could issue a credential under another session's agent id, because the subject was a free string with no key binding | `agents` table: one id, one key thumbprint, one session. Another session gets 409 `agent_id_taken`; the owning session may still rotate its key | "an agent id is bound to one key and one owner session" |
+| `hosted_runs.agent_private_jwk` stored the agent's private key as plaintext JWK JSON in D1 | sealed with AES-GCM under a key derived from a server secret (`site/sdk/hosted.js`, `sealJwk` / `openJwk`); a legacy plaintext row is read once and re-sealed on the next write | "hosted agent private keys are sealed at rest and still usable" |
+
+Known gap left open: the two partner services still serve their own `/api/audit` publicly (decision, reason, capability, scope, agent id). Their page renders it and the rows are hash-chained, so redacting a field would break the published chain. Closing it needs either an owner proof on the services or a server-computed chain check on a redacted view.
