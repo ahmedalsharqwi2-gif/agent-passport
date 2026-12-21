@@ -21,12 +21,12 @@ for (const [id, svc] of Object.entries(SERVICES)) {
   for (const f of ["assistant.css", "styles.css", "site.js"]) cpSync(`site/${f}`, `${out}/${f}`);
   // site.js: partner greeting
   let sj = readFileSync(`${out}/site.js`, "utf8");
-  sj = sj.replace(/static GREETING = "[^"]*";/, `static GREETING = "I can describe what ${svc.name} offers and show its recent audit entries. I cannot grant access: only the AgentPassport issuer and the human on its page can.";`);
+  sj = sj.replace(/static GREETING = "[^"]*";/, `static GREETING = "I can describe what ${svc.name} offers and show a public proof that its decision log is intact. I cannot grant access: only the AgentPassport issuer and the human on its page can.";`);
   writeFileSync(`${out}/site.js`, sj);
   const caps = Object.entries(svc.capabilities);
   const capJson = JSON.stringify(Object.fromEntries(caps));
 
-  writeFileSync(`${out}/service-page.js`, `// ${svc.name} page. Reads this origin's own /api/info and /api/audit. Nothing is written from the page.
+  writeFileSync(`${out}/service-page.js`, `// ${svc.name} page. Reads this origin's own /api/info and /api/chain. Nothing is written from the page.
 export class App {
   static page = {
     async getInfo() {
@@ -34,9 +34,9 @@ export class App {
       if (!r.ok) return { ok: false, reason: "service info unavailable (HTTP " + r.status + ")" };
       return r.json();
     },
-    async getAudit() {
-      const r = await fetch(new URL("api/audit?limit=20", document.baseURI));
-      if (!r.ok) return { ok: false, reason: "audit unavailable (HTTP " + r.status + ")" };
+    async getChain() {
+      const r = await fetch(new URL("api/chain", document.baseURI));
+      if (!r.ok) return { ok: false, reason: "chain proof unavailable (HTTP " + r.status + ")" };
       return r.json();
     },
   };
@@ -49,8 +49,9 @@ async function render() {
     const i = await App.page.getInfo();
     if (i.ok === false) throw new Error(i.reason);
     info.innerHTML = "<p>" + esc(i.enforcement) + "</p><p>Audience: <code>" + esc(i.audience) + "</code>. Issuer: <code>" + esc(i.issuer) + "</code>. All data is synthetic.</p>";
-    const a = await App.page.getAudit();
-    body.innerHTML = (a.events || []).map((e) => "<tr><td>" + e.seq + "</td><td>" + esc(e.ts) + "</td><td class='d-" + esc(e.event.decision) + "'>" + esc(e.event.decision) + "</td><td class='mono'>" + esc([e.event.reason, e.event.cap, e.event.scope, e.event.agent].filter(Boolean).join(" | ")) + "</td></tr>").join("") || "<tr><td colspan='4'>No requests yet.</td></tr>";
+    const c = await App.page.getChain();
+    if (c.ok === false) throw new Error(c.reason);
+    body.innerHTML = "<tr><td class='" + (c.valid ? "d-allow" : "d-deny") + "'>" + (c.valid ? "valid" : "BROKEN") + "</td><td>" + esc(String(c.length)) + "</td><td class='mono'>" + esc(String(c.first || "-").slice(0, 16)) + "…</td><td class='mono'>" + esc(String(c.last || "-").slice(0, 16)) + "…</td></tr>";
   } catch (e) { info.textContent = "Could not load live data: " + e.message; }
 }
 if (typeof document !== "undefined" && document.querySelector("#info")) render();
@@ -62,10 +63,10 @@ class SiteActions {
   static registerActions(actions) {
     actions.register({
       name: "get_service_info",
-      description: "Read what ${svc.name} offers (capabilities and scopes, which scopes need human approval) and its latest audit entries. Read only. It cannot grant access.",
+      description: "Read what ${svc.name} offers (capabilities and scopes, which scopes need human approval) and a public proof that its decision log is intact. Read only. It cannot grant access.",
       effect: "read",
       inputSchema: { type: "object", properties: {}, additionalProperties: false },
-      execute: async () => { await App.ready; return { info: await App.page.getInfo(), audit: await App.page.getAudit() }; },
+      execute: async () => { await App.ready; return { info: await App.page.getInfo(), chain: await App.page.getChain() }; },
     });
   }
 }
@@ -95,7 +96,7 @@ export const registerActions = BridgeActions.registerActions;
 {
     "metadata": {
         "description": "Ask what ${svc.name} offers and what it has recently allowed or denied.",
-        "sample_queries": ["What can ${svc.name} do?", "Which scopes need human approval?", "Show the latest audit entries.", "Please send an email for me."]
+        "sample_queries": ["What can ${svc.name} do?", "Which scopes need human approval?", "Show that the decision log is intact.", "Please send an email for me."]
     },
     "llm_config": { "model_name": "alibaba/qwen3.8-flash" },
     "max_steps": 6,
@@ -118,11 +119,11 @@ This site cannot do: send email, call third-party services, or run agents on oth
         {
             "name": "${id}_guide",
             "function": {
-                "description": "Explains what ${svc.name} offers and shows its recent audit entries.",
+                "description": "Explains what ${svc.name} offers and shows a public proof that its decision log is intact.",
                 "parameters": { "type": "object", "properties": { "request": { "type": "string", "description": "The request in plain language." } }, "required": ["request"] }
             },
             "instructions": """
-You are the assistant on the {site_name} website. You describe the capabilities this service offers and its recent audit entries.
+You are the assistant on the {site_name} website. You describe the capabilities this service offers and show a public proof that its decision log is intact.
 {grounding_rules}
 Call website_get_service_info before answering. Keep answers short. If asked to do something this site cannot do, say so.
 """,
@@ -134,7 +135,7 @@ Call website_get_service_info before answering. Keep answers short. If asked to 
 
   writeFileSync(`${out}/agent-manifest.json`, JSON.stringify({
     brand: `${svc.name} Assistant`,
-    networks: [{ name: id, front_man: `${id}_guide`, hocon: `./${id}.network.json`, description: `Ask what ${svc.name} offers and what it recently allowed or denied.`, tags: ["agentified-website", "agent-trust", "synthetic-service"], sample_queries: ["What can " + svc.name + " do?", "Which scopes need human approval?", "Show the latest audit entries.", "Please send an email for me."] }],
+    networks: [{ name: id, front_man: `${id}_guide`, hocon: `./${id}.network.json`, description: `Ask what ${svc.name} offers and what it recently allowed or denied.`, tags: ["agentified-website", "agent-trust", "synthetic-service"], sample_queries: ["What can " + svc.name + " do?", "Which scopes need human approval?", "Show that the decision log is intact.", "Please send an email for me."] }],
     llm_router: { base_url: "https://api.otari.ai/api/v1", mock: false, byok_router: "https://api.otari.ai/api/v1" },
     allowed_peers: [],
     peer_policy: { mode: "closed", deny_origins: [], note: "Local agent and page-local reads only." },
@@ -166,10 +167,10 @@ Call website_get_service_info before answering. Keep answers short. If asked to 
   <main id="main">
     <section aria-labelledby="c-h"><h2 id="c-h">How this service decides</h2><div id="info" aria-live="polite">Loading…</div></section>
     <section id="caps" aria-labelledby="cap-h"><h2 id="cap-h">Capabilities</h2><div class="scroll"><table><thead><tr><th>Capability</th><th>Scope</th><th>Sensitive</th></tr></thead><tbody>${rows}</tbody></table></div></section>
-    <section id="audit" aria-labelledby="au-h"><h2 id="au-h">Recent audit entries</h2><p class="note">Hash-chained rows kept by this service in a shared D1 database. A chain makes edits detectable by anyone who exported earlier rows. It is not tamper-proof.</p><div class="scroll"><table><thead><tr><th>#</th><th>Time (UTC)</th><th>Decision</th><th>Details</th></tr></thead><tbody id="audit-body"></tbody></table></div></section>
+    <section id="audit" aria-labelledby="au-h"><h2 id="au-h">Decision log integrity</h2><p class="note">Every decision this service makes is appended to a hash-chained log in a shared D1 database. This panel is a public proof, not the log: it shows the chain length, its first and last hash, and the result of re-checking the whole chain. Which agent asked for what stays in the owner-only log. A chain makes edits detectable; it is not tamper-proof.</p><div class="scroll"><table><thead><tr><th>Chain</th><th>Decisions</th><th>First hash</th><th>Last hash</th></tr></thead><tbody id="audit-body"></tbody></table></div></section>
     <section id="assistant" class="assistant" aria-labelledby="assistant-heading">
       <h2 id="assistant-heading">Ask ${svc.name}</h2>
-      <p>The assistant can describe capabilities and read recent audit entries. It cannot grant access.</p>
+      <p>The assistant can describe capabilities and show a public proof that the decision log is intact. It cannot grant access.</p>
       <p class="assistant-note">Your messages and this page's data go to the LLM provider you choose in the settings below. The site pays for no model calls.</p>
       <p id="assistant-status" role="status">Connecting the assistant… If this message stays, the assistant could not load. You can still use the page directly.</p>
       <div id="agent-app"><div data-ns-slot="header"></div><div class="assistant-panels"><div data-ns-slot="chat"></div><div data-ns-slot="agents"></div></div><div data-ns-slot="settings"></div></div>
