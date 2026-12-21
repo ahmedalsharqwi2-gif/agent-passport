@@ -5,7 +5,7 @@
       "name": "documents",
       "front_man": "documents_guide",
       "hocon": "./documents.network.json",
-      "description": "Ask what Passport Documents offers and what it recently allowed or denied.",
+      "description": "Ask what Passport Documents offers and prove its decision log is intact.",
       "tags": [
         "agentified-website",
         "agent-trust",
@@ -14,7 +14,7 @@
       "sample_queries": [
         "What can Passport Documents do?",
         "Which scopes need human approval?",
-        "Show the latest audit entries.",
+        "Show that the decision log is intact.",
         "Please send an email for me."
       ]
     }
