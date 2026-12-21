@@ -96,7 +96,12 @@ video/                    demo recording sources
 2. `node scripts/gen-issuer-key.mjs /tmp/issuer.jwk.json`, put the printed public JWK in `site/.well-known/jwks.json`, upload the private file as the `ISSUER_PRIVATE_JWK` Pages secret, then delete it.
 3. Main project: bind D1 as `DB`; set `APP_ORIGINS` and `SERVICE_ORIGINS`.
 4. `node scripts/build-services.mjs`, then deploy `dist/travel` and `dist/documents` as two Pages projects with `DB`, `ISSUER_URL` and `APP_ORIGINS`.
-   Both projects are connected to this repository: the production branch is `dev/v2`, the build command is `node scripts/build-services.mjs` and the output directory is `dist/travel` or `dist/documents`, so a push to `dev/v2` deploys them.
+   These two projects are **direct-upload**, not Git-connected: a push does not deploy them. Build, then deploy each
+   bundle from a directory that holds the static files at its root next to `functions/`. Wrangler reads `functions/`
+   from the working directory, so deploying `dist/travel` itself uploads the repository's root `functions/` (the issuer)
+   by mistake. For travel:
+   `node scripts/build-services.mjs && mkdir -p /tmp/dep && cp -r dist/travel/public/. /tmp/dep/ && cp -r dist/travel/functions /tmp/dep/functions && cd /tmp/dep && npx wrangler pages deploy . --project-name passport-travel --branch dev/v2`
+   and the same for `dist/documents` with `--project-name passport-documents`. The production branch of both projects is `dev/v2`.
 
 Nothing here publishes to an external package registry.
 
