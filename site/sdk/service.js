@@ -1,7 +1,7 @@
 // Service-side authorization boundary for a demo service (Passport Travel, Passport Documents).
 // Enforcement happens here, on the service's own origin, not in the caller's browser.
 import { verifyHttpRequest, verifyOwnerProof } from "./protocol.js";
-import { json, corsHeaders, RateLimiter, clientKey, readJson, appendAudit, readAudit, verifyAuditRows } from "./http.js";
+import { json, corsHeaders, RateLimiter, clientKey, readJson, appendAudit, readAudit, verifyAuditChains } from "./http.js";
 
 const SESSION_ID = /^[A-Za-z0-9_-]{8,64}$/;
 
@@ -66,25 +66,32 @@ export function createService({ id, name, catalog, resources, issuerUrl, allowed
       if (request.method === "GET" && url.pathname === "/api/audit") {
         const sid = await owner(request, db, "", now);
         if (!sid) return reply({ error: "unauthorized", reason: "owner proof required to read the audit log" }, 401);
-        return reply({ service: id, events: await readAudit(db, id, Number(url.searchParams.get("limit")) || 50) });
+        return reply({ service: id, events: await readAudit(db, id, Number(url.searchParams.get("limit")) || 50, sid) });
       }
       // Public proof that the decision log is intact: length, first and last hash, and the result of re-checking it.
       // It carries no agent, capability, scope or decision detail.
       if (request.method === "GET" && url.pathname === "/api/chain") {
-        const { results } = await db.prepare("SELECT seq, ts, event, prev, hash FROM audit WHERE service = ? ORDER BY seq ASC LIMIT 5000").bind(id).all();
+        const { results } = await db.prepare("SELECT seq, ts, event, prev, hash, session FROM audit WHERE service = ? ORDER BY seq ASC LIMIT 5000").bind(id).all();
         const rows = results.map((r) => ({ ...r, event: JSON.parse(r.event) }));
-        const check = await verifyAuditRows(id, rows);
+        const check = await verifyAuditChains(id, rows);
         return reply({
           service: id,
           length: rows.length,
-          first: rows.length ? rows[0].hash : null,
-          last: rows.length ? rows[rows.length - 1].hash : null,
+          chains: check.chains,
           valid: check.ok,
           note: "Public proof only. Which agent asked for what is in the owner-only log.",
           checked: new Date(now).toISOString(),
         });
       }
       if (request.method === "POST" && url.pathname === "/api/invoke") {
+        // The decision belongs to the owner session that holds the credential: resolved from the credential's jti,
+        // never taken from the request. An unknown jti (a forged or unparsable request) has no owner and is not
+        // shown to anyone.
+        const sessionOf = async (jti) => {
+          if (!jti) return null;
+          const r = await db.prepare("SELECT session FROM credentials WHERE jti = ?").bind(jti).first();
+          return r ? r.session : null;
+        };
         const { text, value } = await readJson(request);
         const auth = request.headers.get("authorization") || "";
         const token = auth.startsWith("AgentPassport ") ? auth.slice(14).trim() : "";
@@ -102,10 +109,10 @@ export function createService({ id, name, catalog, resources, issuerUrl, allowed
         const ev = { decision: result.allowed ? "allow" : "deny", reason: result.reason, agent: claims.sub || null, cap: result.capability || null, scope: result.scope || null, jti: claims.jti || null };
         if (result.allowed && (value.capability !== result.capability || value.scope !== result.scope)) {
           ev.decision = "deny"; ev.reason = "body does not match signed capability and scope";
-          await appendAudit(db, id, ev, now);
+          await appendAudit(db, id, ev, now, await sessionOf(ev.jti));
           return reply({ allowed: false, reason: ev.reason, steps: [...result.steps, { step: "body consistency", ok: false, detail: ev.reason }] }, 400);
         }
-        const audit = await appendAudit(db, id, ev, now);
+        const audit = await appendAudit(db, id, ev, now, await sessionOf(ev.jti));
         if (!result.allowed) return reply({ allowed: false, reason: result.reason, steps: result.steps, auditSeq: audit.seq }, result.status);
         const data = resources[result.capability](result.scope, value.params || {});
         return reply({ allowed: true, reason: "granted", steps: result.steps, data, auditSeq: audit.seq, synthetic: true });

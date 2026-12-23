@@ -22,13 +22,13 @@ function listen(handler, env) {
   });
 }
 
-export async function startWorld({ clock, modelImpl } = {}) {
+export async function startWorld({ clock, modelImpl, env: extraEnv } = {}) {
   const { privateKey, publicKey } = await generateKeyPair("EdDSA", { extractable: true });
   const issuerPrivate = JSON.stringify(await exportJWK(privateKey));
   const DB = createD1();
   const app = { origin: "http://app.test" };
   const state = { now: undefined };
-  const env = () => ({ DB, ISSUER_PRIVATE_JWK: issuerPrivate, now: clock ? clock() : undefined, GEMINI_API_KEY: modelImpl ? 'test-double' : undefined });
+  const env = () => ({ DB, ISSUER_PRIVATE_JWK: issuerPrivate, now: clock ? clock() : undefined, GEMINI_API_KEY: modelImpl ? 'test-double' : undefined, ...(extraEnv || {}) });
   const ports = {};
   const cell = {};
   const issuerHandler = (r, e) => cell.issuer(r, e);

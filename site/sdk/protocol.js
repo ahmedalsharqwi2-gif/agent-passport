@@ -80,31 +80,31 @@ export async function verifyHttpRequest(token, deps) {
 
   // 2. revocation (fail closed)
   const rev = await deps.isRevoked(credClaims.jti);
-  if (rev === "unavailable") return fail("revocation status", "revocation status unavailable, failing closed", 503);
-  if (rev) return fail("revocation status", "credential revoked");
+  if (rev === "unavailable") return fail("revocation status", "revocation status unavailable, failing closed", 503, { claims: credClaims });
+  if (rev) return fail("revocation status", "credential revoked", 403, { claims: credClaims });
   ok("revocation status", "not revoked");
 
   // 3. proof of possession: request signed by the key bound in cnf
   let reqClaims;
   try {
-    if (!credClaims.cnf?.jwk) return fail("holder binding", "credential has no bound key");
+    if (!credClaims.cnf?.jwk) return fail("holder binding", "credential has no bound key", 403, { claims: credClaims });
     ({ payload: reqClaims } = await jwtVerify(token, await importJWK(credClaims.cnf.jwk, ALG), { algorithms: [ALG], audience: deps.audience, currentDate: date, clockTolerance: CLOCK_TOLERANCE_S, typ: TYP_REQUEST }));
   } catch (e) {
-    return fail("request signature, audience, expiry", e.code === "ERR_JWT_EXPIRED" ? "request expired" : `request signature or audience invalid (${e.code || "ERR"})`);
+    return fail("request signature, audience, expiry", e.code === "ERR_JWT_EXPIRED" ? "request expired" : `request signature or audience invalid (${e.code || "ERR"})`, 403, { claims: credClaims });
   }
-  if (reqClaims.iss !== credClaims.sub) return fail("holder binding", "request issuer does not match credential subject");
-  if (!reqClaims.exp || !reqClaims.iat || reqClaims.exp - reqClaims.iat > MAX_REQUEST_LIFETIME_S) return fail("request lifetime", "request lifetime too long");
+  if (reqClaims.iss !== credClaims.sub) return fail("holder binding", "request issuer does not match credential subject", 403, { claims: credClaims });
+  if (!reqClaims.exp || !reqClaims.iat || reqClaims.exp - reqClaims.iat > MAX_REQUEST_LIFETIME_S) return fail("request lifetime", "request lifetime too long", 403, { claims: credClaims });
   ok("holder binding and request signature", `signed by key bound to ${credClaims.sub}`);
 
   // 4. request binding to method, URL, body
   const u = new URL(deps.url);
-  if (reqClaims.htm !== deps.method.toUpperCase() || reqClaims.htu !== u.origin + u.pathname) return fail("request binding", "request not bound to this method and URL");
-  if (reqClaims.bh !== await sha256b64url(deps.body ?? "")) return fail("request binding", "body hash mismatch");
+  if (reqClaims.htm !== deps.method.toUpperCase() || reqClaims.htu !== u.origin + u.pathname) return fail("request binding", "request not bound to this method and URL", 403, { claims: credClaims });
+  if (reqClaims.bh !== await sha256b64url(deps.body ?? "")) return fail("request binding", "body hash mismatch", 403, { claims: credClaims });
   ok("request binding", `${reqClaims.htm} ${reqClaims.htu}, body hash matches`);
 
   // 5. replay
   const fresh = await deps.claimNonce(reqClaims.jti, reqClaims.exp + CLOCK_TOLERANCE_S);
-  if (!fresh) return fail("replay check", "replay: this request id was already used", 409);
+  if (!fresh) return fail("replay check", "replay: this request id was already used", 409, { claims: credClaims });
   ok("replay check", "request id unused");
 
   // 6. capability and scope: credential grant AND this service's own catalog

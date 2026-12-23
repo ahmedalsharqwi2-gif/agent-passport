@@ -81,7 +81,7 @@ const wrong = await generateKeyPair("EdDSA", { extractable: false });
     // owner approves
     r = await ownerPost(w, s, `/api/approvals/${approvalId}/decision`, { decision: "approve" }); assert.equal((await r.json()).status, "approved");
     r = await post(`${w.issuer}/api/credentials/claim`, { approvalId, agentJwk: s.jwk }); const c2 = await r.json(); assert.equal(c2.status, "issued");
-    r = await post(`${w.issuer}/api/credentials/claim`, { approvalId, agentJwk: s.jwk }); assert.equal(r.status, 409);
+    r = await post(`${w.issuer}/api/credentials/claim`, { approvalId, agentJwk: s.jwk }); const again = await r.json(); assert.equal(r.status, 200); assert.equal(again.recovered, true); assert.equal(again.credential, c2.credential);
     r = await call(w, s, "documents", c2.credential, "doc.read", "synthetic:contracts", { agentId: "agent_docs0001" });
     // credential subject is agent_docs0001, request iss must match
     assert.equal(r.status, 200);

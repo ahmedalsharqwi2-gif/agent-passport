@@ -40,13 +40,16 @@ export function parseBody(text, maxBytes = 8192) {
 }
 
 // Hash-chained audit rows in D1: audit(service, seq, ts, event, prev, hash)
-export async function appendAudit(db, service, event, now = Date.now()) {
+export async function appendAudit(db, service, event, now = Date.now(), session = null) {
   for (let attempt = 0; attempt < 3; attempt++) {
-    const last = await db.prepare("SELECT seq, hash FROM audit WHERE service = ? ORDER BY seq DESC LIMIT 1").bind(service).first();
-    const seq = last ? last.seq + 1 : 0, prev = last ? last.hash : "genesis";
+    // seq stays global to the service so the order of everything is one line; prev links each row to the last
+    // row of the same owner session, so one owner's slice is a chain they can export and verify alone.
+    const last = await db.prepare("SELECT seq FROM audit WHERE service = ? ORDER BY seq DESC LIMIT 1").bind(service).first();
+    const own = await db.prepare("SELECT hash FROM audit WHERE service = ? AND session = ? ORDER BY seq DESC LIMIT 1").bind(service, session).first();
+    const seq = last ? last.seq + 1 : 0, prev = own ? own.hash : "genesis";
     const ts = new Date(now).toISOString(), ev = JSON.stringify(event);
     const hash = await sha256hex(JSON.stringify({ service, seq, ts, event: ev, prev }));
-    try { await db.prepare("INSERT INTO audit (service, seq, ts, event, prev, hash) VALUES (?, ?, ?, ?, ?, ?)").bind(service, seq, ts, ev, prev, hash).run(); return { seq, hash }; } catch { /* seq collision: retry */ }
+    try { await db.prepare("INSERT INTO audit (service, seq, ts, event, prev, hash, session) VALUES (?, ?, ?, ?, ?, ?, ?)").bind(service, seq, ts, ev, prev, hash, session).run(); return { seq, hash }; } catch { /* seq collision: retry */ }
   }
   throw new Error("audit append failed");
 }
@@ -74,10 +77,30 @@ export async function bindAgent(db, id, session, thumb, now = Date.now()) {
   return { ok: false, reason: "this agent id is bound to a different key" };
 }
 
-export async function readAudit(db, service, limit = 50) {
-  const { results } = await db.prepare("SELECT seq, ts, event, prev, hash FROM audit WHERE service = ? ORDER BY seq DESC LIMIT ?").bind(service, Math.min(Math.max(limit | 0, 1), 200)).all();
+// An owner reads the events of the session they proved, and nothing else. No session, no rows:
+// the read fails closed instead of falling back to the whole chain.
+export async function readAudit(db, service, limit = 50, session = null) {
+  if (!session) return [];
+  const { results } = await db.prepare("SELECT seq, ts, event, prev, hash FROM audit WHERE service = ? AND session = ? ORDER BY seq DESC LIMIT ?").bind(service, session, Math.min(Math.max(limit | 0, 1), 200)).all();
   return results.map((r) => ({ seq: r.seq, ts: r.ts, event: JSON.parse(r.event), prev: r.prev, hash: r.hash }));
 }
+// Verify every owner's chain on a service: rows grouped by session, each group checked as its own chain.
+// Returns { ok, brokenAt, chains }.
+export async function verifyAuditChains(service, rows) {
+  const groups = new Map();
+  for (const r of rows) {
+    const k = r.session == null ? "" : String(r.session);
+    if (!groups.has(k)) groups.set(k, []);
+    groups.get(k).push(r);
+  }
+  for (const group of groups.values()) {
+    group.sort((a, b) => a.seq - b.seq);
+    const v = await verifyAuditRows(service, group);
+    if (!v.ok) return { ok: false, brokenAt: v.brokenAt, chains: groups.size };
+  }
+  return { ok: true, brokenAt: null, chains: groups.size };
+}
+
 // Verify a (possibly exported) chain in ascending order. Returns { ok, brokenAt }.
 export async function verifyAuditRows(service, rows) {
   let prev = null;

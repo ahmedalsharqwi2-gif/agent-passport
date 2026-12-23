@@ -219,13 +219,13 @@ export function createHosted({ issuerUrl, allowedAudiences, modelImpl, fetchImpl
       // The owner's grant: search in the EU is automatic; booking any listed trip needs a human; everything else is outside the grant.
       // The owner session was verified above. The grant is the owner's delegation: it is recorded for this agent key only.
       await db.prepare("INSERT OR REPLACE INTO agent_grants (thumb, session, agent_id, agent_jwk, auto, askable, expires, created) VALUES (?, ?, ?, ?, ?, ?, ?, ?)").bind(await thumbprint(pub), sid, agentId, JSON.stringify({ ...pub, aud }), JSON.stringify([{ name: "trip.search", scopes: ["eu"] }]), JSON.stringify([{ name: "trip.book", scopes: ["T-1", "T-2", "T-3"] }]), Math.floor(now / 1000) + 1800, new Date(now).toISOString()).run();
-      await appendAudit(db, "issuer", { decision: "agent_grant", agent: agentId, aud, auto: "trip.search on eu", askable: "trip.book on T-1,T-2,T-3 (human approval)" }, now);
+      await appendAudit(db, "issuer", { decision: "agent_grant", agent: agentId, aud, auto: "trip.search on eu", askable: "trip.book on T-1,T-2,T-3 (human approval)" }, now, sid);
       const state = { contents: [], messages: [], trace: [], creds: [], pending: [], model: null };
       const sealed = await sealJwk(env, JSON.stringify(priv));
       const bound = await bindAgent(db, agentId, sid, await thumbprint(pub), now);
       if (!bound.ok) return reply({ error: "agent_id_taken", reason: bound.reason }, 409);
       await db.prepare("INSERT INTO hosted_runs (id, session, agent_id, agent_private_jwk, state, calls, created, updated) VALUES (?, ?, ?, ?, ?, 0, ?, ?)").bind(id, sid, agentId, sealed, JSON.stringify(state), new Date(now).toISOString(), new Date(now).toISOString()).run();
-      await appendAudit(db, "issuer", { decision: "hosted_run_started", agent: agentId, session: sid.slice(0, 8) }, now);
+      await appendAudit(db, "issuer", { decision: "hosted_run_started", agent: agentId, session: sid.slice(0, 8) }, now, sid);
       return reply({ runId: id, agentId, grant: { auto: "trip.search on eu", askable: "trip.book on T-1, T-2, T-3 (human approval)" } }, 201);
     }
     const mm = p.match(/^\/api\/hosted\/runs\/([0-9a-f-]{36})(\/step)?$/);

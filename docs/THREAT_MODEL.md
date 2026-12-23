@@ -73,6 +73,21 @@ The two partner services had the same hole on their own origin: `GET /api/audit`
 
 - `GET /api/audit` on travel and documents now requires an owner proof, verified against the shared `sessions` table (`site/sdk/service.js`, `owner()`). A deployment whose service has its own database fails closed: no session row, no read. Test: "a service's audit log needs an owner proof".
 - New public `GET /api/chain` answers only `length`, `first`, `last`, `valid` and a timestamp: the whole chain re-checked row by row, with no agent, capability, scope, decision or request id in the response. Tests: "the public chain proof shows integrity without identity" and "the public chain proof turns invalid when a row is edited".
+
+### Third pass (2026-12-23): authenticated is not scoped, and a claim could burn an approval
+
+Two defects reported by a reader of the repository, both reproduced against the same code before the fix:
+
+| Hole | Fix | Test |
+|---|---|---|
+| `GET /api/audit` checked that the caller held an owner key, then read `WHERE service = ?`: any registered session, and therefore any stranger who registered one, read every owner's events (agent ids, capabilities, scopes, approval ids, credential ids) | the `audit` table carries the owning `session`, every issuer and service write records it, and `readAudit` filters by it and fails closed without one. `prev` links each row to the last row of the same session, so one owner's slice is a chain they can export and verify alone; `GET /api/chain` verifies every chain and reports how many there are | "one owner's audit read does not return another owner's events", "a partner service's audit read is scoped to the credential's owner session", "a session registered with no owner gate still reads no other owner's events" |
+| `POST /api/credentials/claim` set the approval to `claimed` before issuing, so a failed issuance or a lost response burned the approval and a retry got 409; nothing returned the credential afterwards | the claim takes a lease (`claiming`), issues, and only then marks `claimed` with the credential on the row; a failed issuance goes back to `approved` and answers 503, and a repeated claim returns the same credential instead of 409. A stale lease is retried after two minutes; revoking clears the stored credential | "a claim whose issuance fails gives the approval back, and a retry issues", "a claim that died mid-flight is taken over once its lease runs out" |
+
+Two related points, recorded rather than fixed:
+
+- Session registration is still open on the demo deployment, because a visitor has to be able to try the site. `OWNER_SESSION_SECRET` gates it when set. With the audit read scoped, an open session reads no other owner's events; it can still spend the shared model-call cap, which is the reason the gate exists.
+- Service audit rows for a request whose credential does not verify (forged signature, unparsable token) have no owner and are recorded with `session` empty. They stay in the chain and the public proof counts them, but no owner sees them.
+- The stored credential on an approval row is a copy at rest for at most its TTL (900 s), and it is cleared when the credential is revoked.
 - The partner pages show that proof (valid or broken, number of decisions, first and last hash) instead of the per-decision table, and the assistant text no longer promises audit entries.
 
 This does not make the log public again: it publishes that the log is intact, not what is in it. A reader can still export the last hash and compare it later.
