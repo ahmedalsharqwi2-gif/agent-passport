@@ -23,7 +23,7 @@ async function render() {
     info.innerHTML = "<p>" + esc(i.enforcement) + "</p><p>Audience: <code>" + esc(i.audience) + "</code>. Issuer: <code>" + esc(i.issuer) + "</code>. All data is synthetic.</p>";
     const c = await App.page.getChain();
     if (c.ok === false) throw new Error(c.reason);
-    body.innerHTML = "<tr><td class='" + (c.valid ? "d-allow" : "d-deny") + "'>" + (c.valid ? "valid" : "BROKEN") + "</td><td>" + esc(String(c.length)) + "</td><td class='mono'>" + esc(String(c.first || "-").slice(0, 16)) + "…</td><td class='mono'>" + esc(String(c.last || "-").slice(0, 16)) + "…</td></tr>";
+    body.innerHTML = "<tr><td class='" + (c.valid ? "d-allow" : "d-deny") + "'>" + (c.valid ? "valid" : "BROKEN") + "</td><td>" + esc(String(c.length)) + "</td><td>" + esc(String(c.chains || "-")) + "</td></tr>";
   } catch (e) { info.textContent = "Could not load live data: " + e.message; }
 }
 if (typeof document !== "undefined" && document.querySelector("#info")) render();

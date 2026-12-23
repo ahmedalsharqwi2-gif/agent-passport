@@ -51,7 +51,7 @@ async function render() {
     info.innerHTML = "<p>" + esc(i.enforcement) + "</p><p>Audience: <code>" + esc(i.audience) + "</code>. Issuer: <code>" + esc(i.issuer) + "</code>. All data is synthetic.</p>";
     const c = await App.page.getChain();
     if (c.ok === false) throw new Error(c.reason);
-    body.innerHTML = "<tr><td class='" + (c.valid ? "d-allow" : "d-deny") + "'>" + (c.valid ? "valid" : "BROKEN") + "</td><td>" + esc(String(c.length)) + "</td><td class='mono'>" + esc(String(c.first || "-").slice(0, 16)) + "…</td><td class='mono'>" + esc(String(c.last || "-").slice(0, 16)) + "…</td></tr>";
+    body.innerHTML = "<tr><td class='" + (c.valid ? "d-allow" : "d-deny") + "'>" + (c.valid ? "valid" : "BROKEN") + "</td><td>" + esc(String(c.length)) + "</td><td>" + esc(String(c.chains || "-")) + "</td></tr>";
   } catch (e) { info.textContent = "Could not load live data: " + e.message; }
 }
 if (typeof document !== "undefined" && document.querySelector("#info")) render();
@@ -167,7 +167,7 @@ Call website_get_service_info before answering. Keep answers short. If asked to 
   <main id="main">
     <section aria-labelledby="c-h"><h2 id="c-h">How this service decides</h2><div id="info" aria-live="polite">Loading…</div></section>
     <section id="caps" aria-labelledby="cap-h"><h2 id="cap-h">Capabilities</h2><div class="scroll"><table><thead><tr><th>Capability</th><th>Scope</th><th>Sensitive</th></tr></thead><tbody>${rows}</tbody></table></div></section>
-    <section id="audit" aria-labelledby="au-h"><h2 id="au-h">Decision log integrity</h2><p class="note">Every decision this service makes is appended to a hash-chained log in a shared D1 database. This panel is a public proof, not the log: it shows the chain length, its first and last hash, and the result of re-checking the whole chain. Which agent asked for what stays in the owner-only log. A chain makes edits detectable; it is not tamper-proof.</p><div class="scroll"><table><thead><tr><th>Chain</th><th>Decisions</th><th>First hash</th><th>Last hash</th></tr></thead><tbody id="audit-body"></tbody></table></div></section>
+    <section id="audit" aria-labelledby="au-h"><h2 id="au-h">Decision log integrity</h2><p class="note">Every decision this service makes is appended to a hash-chained log in a shared D1 database. This panel is a public proof, not the log: it shows how many decisions the log holds, how many owner chains it is split into, and the result of re-checking every chain. Which agent asked for what stays in the owner-only log. A chain makes edits detectable; it is not tamper-proof.</p><div class="scroll"><table><thead><tr><th>Chain</th><th>Decisions</th><th>Owner chains</th></tr></thead><tbody id="audit-body"></tbody></table></div></section>
     <section id="assistant" class="assistant" aria-labelledby="assistant-heading">
       <h2 id="assistant-heading">Ask ${svc.name}</h2>
       <p>The assistant can describe capabilities and show a public proof that the decision log is intact. It cannot grant access.</p>
