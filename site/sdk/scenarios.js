@@ -106,8 +106,8 @@ export const SCENARIOS = [
   } },
 ];
 
-// onProgress, when given, reports which scenario is running so the page can name it:
-// { phase: "start" | "done", id, title, index (1-based), total, pass? }.
+// onProgress, when given, reports which scenario is running so the page can name it and count
+// what is done: { phase: "start" | "done", id, title, index (1-based), total, pass? }.
 export async function runAll(client, ids, onProgress) {
   const n = Math.random().toString(36).slice(2, 8);
   const out = [];

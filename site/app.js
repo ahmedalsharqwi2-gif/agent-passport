@@ -174,9 +174,11 @@ function renderPlayground(page) {
   }
   $("#run-all").onclick = async (e) => {
     e.target.disabled = true; const sum = $("#play-summary"); sum.textContent = `Running ${SCENARIOS.length} scenarios against live services…`;
+    const bar = $("#play-progress");
+    if (bar) { bar.hidden = false; bar.max = SCENARIOS.length; bar.value = 0; }
     const res = await runAll(page.c, null, (p) => {
-      if (p.phase === "start") { setNow(`Running scenario ${p.index} of ${p.total}: ${p.title}`); setRowState(p.id, true); }
-      else { setRowState(p.id, false); }
+      if (p.phase === "start") { setNow(`Running scenario ${p.index} of ${p.total}: ${p.title}`); setRowState(p.id, true); if (bar) bar.value = p.index - 1; }
+      else { setRowState(p.id, false); if (bar) bar.value = p.index; }
     });
     for (const r of res) results.set(r.id, r); for (const s of SCENARIOS) draw(s);
     setNow("");
