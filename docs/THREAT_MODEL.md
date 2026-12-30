@@ -26,6 +26,9 @@ Scope: the issuer API (`site/sdk/issuer.js`), the two service verifiers (`site/s
 | Scope or capability escalation | Must be in both the credential and the service catalog; deny by default | scenario 5; protocol.test.js |
 | Sensitive scope without a human | Service requires an `appr` claim, which the issuer adds only after the owner approves | scenarios 7 to 9; protocol.test.js |
 | Agent approves itself | Decision endpoint requires an owner signature | protocol.test.js "agent cannot self-approve" |
+| A team operator approves the sensitive request it raised | The decision endpoint requires the owner role; a member proof is refused with 403 `owner_only` and the request stays pending | tests/team-roles.test.js; scenario 15 |
+| A team operator gives itself more than the owner delegated | Every operator request is checked against the ceiling the owner set, and only the owner can change a member or a ceiling | tests/team-roles.test.js; scenario 16 |
+| An operator key presented as the owner | Member proofs are a separate JWS type that names the member id and verifies only against that member row of that session | tests/team-roles.test.js "a member proof is not an owner proof" |
 | Stolen or replayed owner request | Owner proof is signed per request, bound to method, URL and body, expires in 60 s and is single use | protocol.test.js "owner proof cannot be replayed or moved" |
 | Revoked credential | Service asks the issuer on every request, with no cache. If the issuer is unreachable the request is denied | scenarios 10 and 11; protocol.test.js "fails closed" |
 | Approval widened after the fact | Owner can only narrow scopes; claim requires the agent's own key | protocol.test.js |

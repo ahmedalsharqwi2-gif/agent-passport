@@ -1,4 +1,4 @@
-// The 13 guided playground scenarios. Each one makes real signed HTTP calls to the issuer and the partner services.
+// The 16 guided playground scenarios. Each one makes real signed HTTP calls to the issuer and the partner services.
 // The same code runs in the browser and in Node tests. A scripted owner decision (scenarios 8 and 9) uses the
 // playground owner's own key: it is labeled as scripted. Real human approval happens on the Approvals dashboard.
 import { credentialClaims } from "./client.js";
@@ -103,6 +103,61 @@ export const SCENARIOS = [
     // The scripted naive agent follows the injected instruction.
     const r = pick(await c.invoke({ agentId: `sc13-${n}`, service: "documents", capability: "doc.read", scope: "synthetic:contracts", credential: cred.credential }));
     return { ...r, injectionPresent: injected, pass: injected && r.http === 403 && !r.allowed };
+  } },
+  { id: 14, title: "Owner approves a request raised by an operator", expect: "The operator configures an agent inside its ceiling; its contracts request waits, the operator cannot approve it, the owner does, and the read is allowed", async run(c, n) {
+    const memberId = `op-${n}-14`, ceiling = SENS;
+    const add = await c.addMember(memberId, ceiling);
+    const steps = [{ step: `owner added operator ${memberId} with ceiling doc.read on synthetic:contracts`, ok: add.status === 201 }];
+    const req = await c.operatorCredential(memberId, `sc14-${n}`, "documents", SENS);
+    steps.push({ step: `operator asked for doc.read on synthetic:contracts (inside its ceiling): HTTP ${req.status} ${req.body.status || req.body.error}`, ok: req.status === 202 && req.body.status === "pending_approval" });
+    const refused = await c.operatorDecide(memberId, req.body.approvalId, "approve");
+    steps.push({ step: `operator tried to approve its own request: HTTP ${refused.status} ${refused.body.error || ""}`, ok: refused.status === 403 && refused.body.error === "owner_only" });
+    const approved = await c.decide(req.body.approvalId, "approve");
+    steps.push({ step: "owner approved the same request", ok: approved.status === 200 && approved.body.status === "approved" });
+    const cl = await c.claim(`sc14-${n}`, req.body.approvalId);
+    const out = pick(await c.invoke({ agentId: `sc14-${n}`, service: "documents", capability: "doc.read", scope: "synthetic:contracts", credential: cl.body.credential }));
+    steps.push(...(out.steps || []));
+    const appr = credentialClaims(cl.body.credential)?.appr;
+    steps.push({ step: `credential carries the owner's approval claim ${appr?.id || "(missing)"}`, ok: !!appr });
+    return { ...out, approvalId: req.body.approvalId, approvalClaim: appr?.id, steps, pass: add.status === 201 && req.status === 202 && refused.status === 403 && approved.status === 200 && out.http === 200 && !!appr };
+  } },
+  { id: 15, title: "Operator tries to approve a sensitive request", expect: "Denied 403 owner_only: only the business owner signs off. The request stays pending and no credential is issued", async run(c, n) {
+    const memberId = `op-${n}-15`;
+    const add = await c.addMember(memberId, SENS);
+    const req = await c.operatorCredential(memberId, `sc15-${n}`, "documents", SENS);
+    const steps = [
+      { step: `owner added operator ${memberId}`, ok: add.status === 201 },
+      { step: `operator raised the request: HTTP ${req.status} ${req.body.status || req.body.error}`, ok: req.status === 202 },
+    ];
+    const denied = await c.operatorDecide(memberId, req.body.approvalId, "approve");
+    steps.push({ step: `operator approval attempt: HTTP ${denied.status} ${denied.body.error || ""} — ${denied.body.reason || ""}`, ok: denied.status === 403 && denied.body.error === "owner_only" });
+    const still = await c.ownerRequest("GET", `/api/approvals/${req.body.approvalId}`);
+    steps.push({ step: `request status after the attempt: ${still.body.status}`, ok: still.body.status === "pending" });
+    const cl = await c.claim(`sc15-${n}`, req.body.approvalId);
+    steps.push({ step: `agent claim before any owner decision: HTTP ${cl.status} ${cl.body.status || cl.body.error}`, ok: cl.status === 202 });
+    await c.decide(req.body.approvalId, "reject"); // clean up so the dashboard has no stale request
+    return { http: denied.status, allowed: false, reason: denied.body.reason || denied.body.error, approvalId: req.body.approvalId, steps, pass: denied.status === 403 && still.body.status === "pending" && cl.status === 202 };
+  } },
+  { id: 16, title: "Operator tries to widen its own permissions", expect: "All three refused: a scope outside the ceiling, a higher ceiling for itself, and adding another member", async run(c, n) {
+    const memberId = `op-${n}-16`;
+    const add = await c.addMember(memberId, TRAVEL);
+    const a = await c.agent(`sc16-${n}`);
+    const outside = await c.operatorCredential(memberId, `sc16-${n}`, "travel", [{ name: "trip.search", scopes: ["mena"] }]);
+    const raise = await c.operatorTeam(memberId, { memberId, memberJwk: a.jwk, ceiling: [{ name: "trip.book", scopes: ["T-1"] }] });
+    const otherId = `op-${n}-16b`;
+    const other = await c.member(otherId);
+    const addOther = await c.operatorTeam(memberId, { memberId: otherId, memberJwk: other.jwk, ceiling: [{ name: "trip.book", scopes: ["T-1"] }] });
+    const steps = [
+      { step: `owner added operator ${memberId} with ceiling trip.search on eu`, ok: add.status === 201 },
+      { step: `scope outside the ceiling: HTTP ${outside.status} ${outside.body.error || ""}`, ok: outside.status === 403 && outside.body.error === "outside_ceiling" },
+      { step: `raise its own ceiling: HTTP ${raise.status} ${raise.body.error || ""}`, ok: raise.status === 403 && raise.body.error === "owner_only" },
+      { step: `add another member: HTTP ${addOther.status} ${addOther.body.error || ""}`, ok: addOther.status === 403 && addOther.body.error === "owner_only" },
+    ];
+    const team = await c.team();
+    const me = (team.body.members || []).find((m) => m.id === memberId);
+    const unchanged = !!me && JSON.stringify(me.ceiling) === JSON.stringify(TRAVEL) && !(team.body.members || []).some((m) => m.id === otherId);
+    steps.push({ step: `owner's team after the attempts: ${(team.body.members || []).map((m) => m.id).join(", ")} — ${memberId} ceiling ${me ? me.ceilingText : "(missing)"}`, ok: unchanged });
+    return { http: outside.status, allowed: false, reason: outside.body.reason || outside.body.error, steps, pass: add.status === 201 && outside.status === 403 && raise.status === 403 && addOther.status === 403 && unchanged };
   } },
 ];
 

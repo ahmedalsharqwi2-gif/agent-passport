@@ -16,7 +16,7 @@
   <a class="skip" href="#main">Skip to content</a>
   <header class="topbar">
     <a class="brand" href="#top"><i></i>AgentPassport</a>
-    <nav aria-label="Sections"><a href="#how">How it works</a> <a href="#explorer">Agents</a> <a href="#real-agent">Real agent</a> <a href="#playground">Playground</a> <a href="#approvals-section">Approvals</a> <a href="#audit">Audit</a> <a href="#assistant">Assistant</a> <a href="#limits">Limits</a></nav>
+    <nav aria-label="Sections"><a href="#how">How it works</a> <a href="#explorer">Agents</a> <a href="#real-agent">Real agent</a> <a href="#playground">Playground</a> <a href="#approvals-section">Approvals</a> <a href="#team">Team</a> <a href="#audit">Audit</a> <a href="#assistant">Assistant</a> <a href="#limits">Limits</a></nav>
     <button id="theme" class="secondary small" type="button" aria-label="Switch between dark and light theme">Theme</button>
   </header>
   <div class="hero" id="top">
@@ -40,7 +40,8 @@
       <div class="scroll"><table class="enforce"><thead><tr><th>Guarantee</th><th>Where it is enforced</th></tr></thead><tbody>
         <tr><td>Signature, audience, expiry, replay, scope, approval claim</td><td>On the service's own origin (Cloudflare Pages Function), not in your browser</td></tr>
         <tr><td>Revocation</td><td>The service asks the issuer on every request and fails closed if it cannot reach it</td></tr>
-        <tr><td>Owner actions (approve, revoke)</td><td>The issuer requires a signature from this browser's owner key on each request</td></tr>
+        <tr><td>Owner actions (approve, revoke, change the team)</td><td>The issuer requires a signature from this browser's owner key on each request; a team operator's key is refused</td></tr>
+        <tr><td>What a team operator may configure</td><td>The issuer checks every request against the ceiling the owner set for that operator, before an approval can exist</td></tr>
         <tr><td>Agents themselves</td><td>Demo agents run in this tab with synthetic data. A scripted agent plays the injection victim</td></tr>
       </tbody></table></div>
     </section>
@@ -72,11 +73,11 @@
     </section>
 
     <section id="playground" aria-labelledby="pg-h">
-      <h2 id="pg-h">Playground: 13 scenarios</h2>
+      <h2 id="pg-h">Playground: 16 scenarios</h2>
       <p>Each scenario makes real signed HTTP calls to the issuer and the partner services. The expected outcome is written first, and PASS means the service did what is expected. While a run is in progress the page names the scenario it is on, here and on that scenario's row.</p>
-      <div class="row"><button id="run-all" type="button">Run all 13</button><span id="play-summary" role="status"></span></div>
+      <div class="row"><button id="run-all" type="button">Run all 16</button><span id="play-summary" role="status"></span></div>
       <p id="play-now" class="play-now" role="status" hidden></p>
-      <progress id="play-progress" max="13" value="0" hidden aria-label="Scenarios completed"></progress>
+      <progress id="play-progress" max="16" value="0" hidden aria-label="Scenarios completed"></progress>
       <ol id="scenarios" class="scenarios"></ol>
     </section>
 
@@ -86,6 +87,23 @@
       <div id="approvals" aria-live="polite"></div>
       <h3>Credentials</h3>
       <div id="credentials"></div>
+    </section>
+
+    <section id="team" aria-labelledby="team-h">
+      <h2 id="team-h">Team and roles</h2>
+      <p>The business owner is whoever holds this browser's owner key: they own the agents, the data and the approvals. An operator is a teammate who builds and configures agents. The owner gives each operator a ceiling, and the issuer enforces it: an operator cannot go past its ceiling, cannot approve a sensitive request (even one it raised), and cannot change the team. So the person who set the agent up is never the person who signs off on it. The operator key is generated in this tab and kept non-extractable, the same way the owner key is.</p>
+      <div id="team-list" aria-live="polite"></div>
+      <h3>Add an operator</h3>
+      <form id="team-form">
+        <div class="row wrap"><label for="team-id">Member id</label> <input id="team-id" type="text" maxlength="40" value="ops-lead"> <button type="submit" id="team-add">Add operator</button></div>
+        <p class="label">Ceiling: what this operator may configure an agent for</p>
+        <div id="team-ceiling" class="row wrap"></div>
+      </form>
+      <p id="team-out" role="status"></p>
+      <h3>Check the separation</h3>
+      <p class="note">Three live checks against the issuer, using an operator key from this tab: the operator asks for a scope above its ceiling, tries to approve a sensitive request it raised, and tries to change the team. Each one must be refused.</p>
+      <div class="row"><button id="team-checks" class="secondary" type="button">Run the role checks</button></div>
+      <ol id="team-checks-out" class="steps-list" aria-live="polite"></ol>
     </section>
 
     <section id="audit" aria-labelledby="au-h">

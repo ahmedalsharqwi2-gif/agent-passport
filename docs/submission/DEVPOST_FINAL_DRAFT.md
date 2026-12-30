@@ -49,10 +49,10 @@ Synthetic data only. Demo agents run in your browser tab; the injection scenario
 ## Try it (testing instructions for judges)
 1. Open https://agent-passport-7aa.pages.dev (free, no login, no payment).
 2. Real agent: open "Real agent", press Run. A language model acts as a travel agent. Search is allowed, the booking is denied by the service, you approve one specific trip in "Approvals", it books a synthetic reference, then press Revoke and watch the next call get denied.
-3. Playground: press "Run all". 13 scenarios call the real services on three separate origins. Scenarios 8 and 9 use a scripted owner decision (labeled).
+3. Playground: press "Run all". 16 scenarios call the real services on three separate origins. Scenarios 8 and 9 use a scripted owner decision (labeled); scenarios 14 to 16 show the owner and operator split.
 4. Audit: "Verify live chains", then "Verify an edited copy" shows a broken chain on an in-memory copy.
 5. The hosted agent shares a daily limit of 60 model calls. When it is used up, the page says so; use "Bring your own key" in the assistant instead. The key stays in your browser.
-6. No API key needed: the playground (13 scenarios) and the audit view use no language model, so judges can evaluate the core security functions (signature, expiry, recipient, scope, replay, approval, revocation, audit chain) even when the hosted model quota is used up. Only the hosted agent and the optional assistant use a model.
+6. No API key needed: the playground (16 scenarios) and the audit view use no language model, so judges can evaluate the core security functions (signature, expiry, recipient, scope, replay, approval, revocation, audit chain) even when the hosted model quota is used up. Only the hosted agent and the optional assistant use a model.
 7. Developers: examples/third-party (64 lines in 4 files) and docs/SDK.md. The SDK is available from the repository only. It is not published on npm. Run `npm ci && npm test` (26 tests).
 
 ## Links

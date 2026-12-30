@@ -4,11 +4,12 @@ The SDK is plain ES modules in `site/sdk/`. It runs unchanged in browsers, Cloud
 
 | Module | Purpose |
 |---|---|
-| `protocol.js` | `issueBoundCredential`, `signHttpRequest`, `verifyHttpRequest`, `signOwnerProof`, `verifyOwnerProof`. Credentials and requests are typed JWS (EdDSA) through `jose`. |
+| `protocol.js` | `issueBoundCredential`, `signHttpRequest`, `verifyHttpRequest`, `signOwnerProof`, `verifyOwnerProof`, `signMemberProof`, `verifyMemberProof`. Credentials and requests are typed JWS (EdDSA) through `jose`. |
 | `service.js` | `createService(...)`: a fetch-style handler that protects `/api/invoke` on a service. |
 | `issuer.js` | `createIssuer(...)`: sessions, credentials, approvals, revocation, status, JWKS. |
-| `client.js` | `AgentPassportClient`: owner and agent keys (non-extractable), credential requests, signed calls. Takes any key store with async `get/put/delete`. |
-| `scenarios.js` | The 13 guided scenarios. Same code in the browser and in tests. |
+| `client.js` | `AgentPassportClient`: owner, agent and operator keys (non-extractable), credential requests, signed calls, team management (`addMember`, `team`, `memberRequest`, `operatorCredential`, `operatorDecide`, `operatorTeam`). Takes any key store with async `get/put/delete`. |
+| `team.js` | Team roles: `withinCeiling(caps, ceiling)`, the `members` table helpers and `ROLES` (owner, operator). |
+| `scenarios.js` | The 16 guided scenarios. Same code in the browser and in tests. |
 | `catalog.js`, `resources.js` | What the demo services offer and their synthetic data. |
 | `index.js` | Original in-tab SDK: Registry, Authorizer with consent, AuditLog, RevocationList, SSRF guard. |
 

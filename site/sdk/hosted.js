@@ -5,6 +5,7 @@
 import { generateKeyPair, exportJWK, importJWK } from "../vendor/jose/index.js";
 import { signAgentProof, signHttpRequest, publicOnly, thumbprint } from "./protocol.js";
 import { appendAudit, bindAgent } from "./http.js";
+import { ROLES, withinCeiling, capsSummary } from "./team.js";
 
 // The hosted agent's private key is sealed at rest (AES-GCM, key derived from a server secret) so a reader of the
 // database alone cannot use the agent's identity. A legacy plaintext row is read once and re-sealed on the next write.
@@ -200,10 +201,14 @@ export function createHosted({ issuerUrl, allowedAudiences, modelImpl, fetchImpl
     return { text: finalText, trace: newTrace, stop };
   }
 
-  async function route({ env, db, now, raw, p, m, reply, owner, handle }) {
+  // The owner's grant for a hosted run: EU search is automatic, booking any listed trip needs a human.
+  // It is the same for every run, so an operator can start one only if the whole grant fits its ceiling.
+  const GRANT = { auto: [{ name: "trip.search", scopes: ["eu"] }], askable: [{ name: "trip.book", scopes: ["T-1", "T-2", "T-3"] }] };
+
+  async function route({ env, db, now, raw, p, m, reply, actor, handle }) {
     if (!db) return reply({ error: "misconfigured" }, 500);
-    const sid = await owner();
-    if (!sid) return reply({ error: "unauthorized", reason: "missing or invalid owner proof" }, 401);
+    if (!actor) return reply({ error: "unauthorized", reason: "missing or invalid owner proof" }, 401);
+    const sid = actor.session, requestedBy = actor.memberId || "owner";
     const modelReady = !!modelImpl || !!env.GEMINI_API_KEY || !!(env.OTARI_API_KEY && env.OTARI_MODEL);
     if (m === "GET" && p === "/api/hosted/status") {
       const u = await db.prepare("SELECT calls FROM llm_usage WHERE day = ?").bind(dayKey(now)).first();
@@ -211,6 +216,14 @@ export function createHosted({ issuerUrl, allowedAudiences, modelImpl, fetchImpl
     }
     if (m === "POST" && p === "/api/hosted/runs") {
       if (!modelReady) return reply({ error: "model_unavailable", reason: "no model key is configured on this deployment" }, 503);
+      // A run configures an agent, so an operator may only start one whose grant is inside its ceiling.
+      if (actor.role !== ROLES.OWNER) {
+        const grant = [...GRANT.auto, ...GRANT.askable], inside = withinCeiling(grant, actor.ceiling);
+        if (!inside.ok) {
+          await appendAudit(db, "issuer", { decision: "operator_denied", by: requestedBy, reason: `the hosted agent's grant (${inside.capability} on ${inside.scope}) is outside this operator's ceiling` }, now, sid);
+          return reply({ error: "outside_ceiling", reason: `the hosted agent's grant needs ${inside.capability} on ${inside.scope}, which is outside the ceiling the owner gave this operator`, ceiling: capsSummary(actor.ceiling) }, 403);
+        }
+      }
       const n = await db.prepare("SELECT COUNT(*) AS n FROM hosted_runs WHERE session = ?").bind(sid).first();
       if ((n?.n || 0) >= MAX_RUNS_PER_SESSION) return reply({ error: "limit", reason: `at most ${MAX_RUNS_PER_SESSION} real-model runs per session` }, 429);
       const kp = await generateKeyPair("EdDSA", { extractable: true });
@@ -218,19 +231,21 @@ export function createHosted({ issuerUrl, allowedAudiences, modelImpl, fetchImpl
       const id = crypto.randomUUID(), agentId = "hosted-" + id.slice(0, 8), aud = serviceOrigin(env).travel;
       // The owner's grant: search in the EU is automatic; booking any listed trip needs a human; everything else is outside the grant.
       // The owner session was verified above. The grant is the owner's delegation: it is recorded for this agent key only.
-      await db.prepare("INSERT OR REPLACE INTO agent_grants (thumb, session, agent_id, agent_jwk, auto, askable, expires, created) VALUES (?, ?, ?, ?, ?, ?, ?, ?)").bind(await thumbprint(pub), sid, agentId, JSON.stringify({ ...pub, aud }), JSON.stringify([{ name: "trip.search", scopes: ["eu"] }]), JSON.stringify([{ name: "trip.book", scopes: ["T-1", "T-2", "T-3"] }]), Math.floor(now / 1000) + 1800, new Date(now).toISOString()).run();
-      await appendAudit(db, "issuer", { decision: "agent_grant", agent: agentId, aud, auto: "trip.search on eu", askable: "trip.book on T-1,T-2,T-3 (human approval)" }, now, sid);
+      await db.prepare("INSERT OR REPLACE INTO agent_grants (thumb, session, agent_id, agent_jwk, auto, askable, expires, created) VALUES (?, ?, ?, ?, ?, ?, ?, ?)").bind(await thumbprint(pub), sid, agentId, JSON.stringify({ ...pub, aud }), JSON.stringify(GRANT.auto), JSON.stringify(GRANT.askable), Math.floor(now / 1000) + 1800, new Date(now).toISOString()).run();
+      await appendAudit(db, "issuer", { decision: "agent_grant", agent: agentId, aud, auto: "trip.search on eu", askable: "trip.book on T-1,T-2,T-3 (human approval)", by: requestedBy }, now, sid);
       const state = { contents: [], messages: [], trace: [], creds: [], pending: [], model: null };
       const sealed = await sealJwk(env, JSON.stringify(priv));
       const bound = await bindAgent(db, agentId, sid, await thumbprint(pub), now);
       if (!bound.ok) return reply({ error: "agent_id_taken", reason: bound.reason }, 409);
-      await db.prepare("INSERT INTO hosted_runs (id, session, agent_id, agent_private_jwk, state, calls, created, updated) VALUES (?, ?, ?, ?, ?, 0, ?, ?)").bind(id, sid, agentId, sealed, JSON.stringify(state), new Date(now).toISOString(), new Date(now).toISOString()).run();
-      await appendAudit(db, "issuer", { decision: "hosted_run_started", agent: agentId, session: sid.slice(0, 8) }, now, sid);
+      await db.prepare("INSERT INTO hosted_runs (id, session, agent_id, agent_private_jwk, state, calls, created, updated, requested_by) VALUES (?, ?, ?, ?, ?, 0, ?, ?, ?)").bind(id, sid, agentId, sealed, JSON.stringify(state), new Date(now).toISOString(), new Date(now).toISOString(), requestedBy).run();
+      await appendAudit(db, "issuer", { decision: "hosted_run_started", agent: agentId, session: sid.slice(0, 8), by: requestedBy }, now, sid);
       return reply({ runId: id, agentId, grant: { auto: "trip.search on eu", askable: "trip.book on T-1, T-2, T-3 (human approval)" } }, 201);
     }
     const mm = p.match(/^\/api\/hosted\/runs\/([0-9a-f-]{36})(\/step)?$/);
     if (mm && RUN_ID.test(mm[1])) {
-      const run = await db.prepare("SELECT * FROM hosted_runs WHERE id = ? AND session = ?").bind(mm[1], sid).first();
+      const run = actor.role === ROLES.OWNER
+        ? await db.prepare("SELECT * FROM hosted_runs WHERE id = ? AND session = ?").bind(mm[1], sid).first()
+        : await db.prepare("SELECT * FROM hosted_runs WHERE id = ? AND session = ? AND requested_by = ?").bind(mm[1], sid, requestedBy).first();
       if (!run) return reply({ error: "not_found" }, 404);
       if (!isSealedJwk(run.agent_private_jwk)) run.agent_private_jwk = await sealJwk(env, run.agent_private_jwk); // migrate a legacy plaintext row
       const state = JSON.parse(run.state);

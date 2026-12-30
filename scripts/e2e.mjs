@@ -46,8 +46,8 @@ for (const r of rows) { const t = await r.evaluate((e) => e.textContent); if (t.
 check('revoke button found and clicked', revoked); await sleep(1500);
 o = await agentBtn(1, 'doc.read · synthetic:contracts'); check('revoked credential denied', o.includes('DENIED') || o.includes('WAITING'), o.slice(0, 120));
 
-// Playground: all 13
-await clickText('Run all 13'); const ok13 = await waitText('#play-summary', '13 of 13', 40000);
+// Playground: all 16
+await clickText('Run all 16'); const ok13 = await waitText('#play-summary', '16 of 16', 40000);
 check('playground: 13 of 13 as expected', ok13, await p.$eval('#play-summary', (e) => e.textContent));
 const fails = await p.$$eval('#scenarios .badge.bad', (x) => x.length); check('no failing scenario badges', fails === 0);
 await p.evaluate(() => document.querySelector('#playground').scrollIntoView());
