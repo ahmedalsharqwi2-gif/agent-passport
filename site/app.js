@@ -207,6 +207,69 @@ async function renderApprovals(page) {
   else cbox.append(h("div", { class: "scroll" }, h("table", {}, h("thead", {}, h("tr", {}, ["Agent", "Audience", "Capabilities", "Expires (UTC)", "State", ""].map((t) => h("th", {}, t)))), h("tbody", {}, rows.map((c) => h("tr", {}, h("td", {}, c.sub), h("td", { class: "mono" }, c.aud), h("td", {}, c.caps.map((k) => `${k.name}: ${k.scopes.join(", ")}`).join("; ")), h("td", {}, fmtTime(new Date(c.exp * 1000).toISOString())), h("td", {}, c.revoked ? badge(false, "revoked") : (c.exp * 1000 < Date.now() ? badge(false, "expired") : badge(true, "active"))), h("td", {}, c.revoked ? "" : h("button", { class: "small danger", type: "button", onclick: async () => { await page.c.revoke({ jti: c.jti }); page.changed(); } }, "Revoke"))))))));
 }
 
+// ---- Team and roles: the business owner, and the operators who configure the owner's agents ----
+const TEAM_CHECK_ID = "ops-check";
+const SCEN_MEMBER = /^op-[a-z0-9]+-1[456]$/; // playground scenario operators are throwaway, so they are not listed
+const SENSITIVE_CEILING = [{ name: "doc.read", scopes: ["synthetic:contracts"] }];
+const capsText = (caps) => (caps || []).map((c) => `${c.name} on ${c.scopes.join(", ")}`).join("; ") || "nothing";
+
+async function renderTeam(page) {
+  const list = $("#team-list"), out = $("#team-out"), checksOut = $("#team-checks-out");
+  const draw = async () => {
+    const t = await page.c.team().catch(() => ({ status: 0, body: {} }));
+    const members = (t.body.members || []).filter((m) => !SCEN_MEMBER.test(m.id));
+    list.replaceChildren();
+    if (!members.length) { list.append(h("p", { class: "note" }, "No operators yet. This browser holds the business owner key.")); return; }
+    list.append(h("div", { class: "scroll" }, h("table", {}, h("thead", {}, h("tr", {}, ["Member", "Role", "Ceiling", "Added (UTC)"].map((x) => h("th", {}, x)))), h("tbody", {}, members.map((m) => h("tr", {}, h("td", {}, m.id), h("td", {}, m.role), h("td", {}, m.ceilingText || capsText(m.ceiling)), h("td", {}, fmtTime(m.created))))))));
+  };
+  const box = $("#team-ceiling");
+  if (!box.dataset.ready) {
+    box.append(...Object.entries(ALL_CAPABILITIES).flatMap(([name, def]) => def.scopes.map((scope) => h("label", { class: "check" }, h("input", { type: "checkbox", "data-cap": name, "data-scope": scope }), ` ${name} on ${scope}`))));
+    box.dataset.ready = "1";
+  }
+  const ceilingOf = () => {
+    const m = new Map();
+    for (const i of document.querySelectorAll("#team-ceiling input:checked")) { if (!m.has(i.dataset.cap)) m.set(i.dataset.cap, []); m.get(i.dataset.cap).push(i.dataset.scope); }
+    return [...m].map(([name, scopes]) => ({ name, scopes }));
+  };
+  $("#team-form").onsubmit = async (e) => {
+    e.preventDefault();
+    const id = $("#team-id").value.trim(), ceiling = ceilingOf();
+    if (!/^[A-Za-z0-9_-]{8,64}$/.test(id)) { out.textContent = "Member id: 8 to 64 letters, digits, - or _."; return; }
+    if (!ceiling.length) { out.textContent = "Pick at least one scope for this operator's ceiling."; return; }
+    const r = await page.c.addMember(id, ceiling);
+    out.textContent = r.status < 300 ? `Operator ${id} can configure: ${capsText(ceiling)}. Anything else is refused by the issuer.` : `Refused (HTTP ${r.status}): ${r.body.reason || r.body.error}`;
+    await draw();
+  };
+  // The three checks the separation rests on, run live against the issuer with a key from this tab.
+  $("#team-checks").onclick = async (e) => {
+    e.target.disabled = true;
+    checksOut.replaceChildren(h("li", {}, "Running three checks against the issuer…"));
+    const steps = [];
+    try {
+      const add = await page.c.addMember(TEAM_CHECK_ID, SENSITIVE_CEILING);
+      steps.push({ step: `owner added operator ${TEAM_CHECK_ID} with ceiling doc.read on synthetic:contracts`, ok: add.status === 201 || add.status === 200 });
+      const agentId = `team-check-${Math.random().toString(36).slice(2, 8)}`;
+      const above = await page.c.operatorCredential(TEAM_CHECK_ID, agentId, "documents", [{ name: "doc.read", scopes: ["synthetic:reports"] }]);
+      steps.push({ step: `operator asked for doc.read on synthetic:reports, above its ceiling: HTTP ${above.status} ${above.body.error || ""}`, ok: above.status === 403 && above.body.error === "outside_ceiling" });
+      const req = await page.c.operatorCredential(TEAM_CHECK_ID, agentId, "documents", SENSITIVE_CEILING);
+      steps.push({ step: `operator asked for the contracts, inside its ceiling: HTTP ${req.status} ${req.body.status || req.body.error || ""}`, ok: req.status === 202 });
+      const decide = await page.c.operatorDecide(TEAM_CHECK_ID, req.body.approvalId, "approve");
+      steps.push({ step: `operator tried to approve its own request: HTTP ${decide.status} ${decide.body.error || ""}`, ok: decide.status === 403 && decide.body.error === "owner_only" });
+      const other = await page.c.member("ops-second");
+      const team = await page.c.operatorTeam(TEAM_CHECK_ID, { memberId: "ops-second", memberJwk: other.jwk, ceiling: [{ name: "trip.book", scopes: ["T-1"] }] });
+      steps.push({ step: `operator tried to add another member: HTTP ${team.status} ${team.body.error || ""}`, ok: team.status === 403 && team.body.error === "owner_only" });
+      const rejected = await page.c.decide(req.body.approvalId, "reject");
+      steps.push({ step: `owner rejected the pending request so the dashboard stays clean: HTTP ${rejected.status} ${rejected.body.status || ""}`, ok: rejected.status === 200 });
+    } catch (err) { steps.push({ step: "check failed: " + String(err.message).slice(0, 160), ok: false }); }
+    checksOut.replaceChildren(...steps.map((s) => h("li", { class: s.ok ? "ok" : "bad" }, h("strong", {}, (s.ok ? "✓ " : "✗ ") + s.step))));
+    e.target.disabled = false;
+    page.changed();
+  };
+  await draw();
+  page.onChange(() => draw().catch(() => {}));
+}
+
 let auditData = {};
 async function renderAudit(page) {
   const src = $("#audit-source").value;
@@ -282,7 +345,7 @@ async function boot() {
   const page = new Page(client, store);
   App.page = page;
   checkHealth();
-  renderAgents(page); renderPlayground(page); renderRealAgent(page).catch((e) => console.error(e));
+  renderAgents(page); renderPlayground(page); renderTeam(page).catch((e) => console.error(e)); renderRealAgent(page).catch((e) => console.error(e));
   const refresh = async () => { await page.claimApproved().catch(() => {}); await Promise.all([renderApprovals(page), renderAudit(page)]); };
   page.onChange(refresh);
   $("#audit-source").onchange = () => renderAudit(page);
