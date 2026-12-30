@@ -32,7 +32,7 @@ const SEG = [
   [[0.1, () => agentClick(2, 'doc.read · synthetic:reports')]],
   [[0.02, () => agentClick(1, 'doc.read · synthetic:contracts')], [0.30, () => to('#approvals-section')], [0.45, () => click('Approve', '#approvals')], [0.72, () => agentClick(1, 'doc.read · synthetic:contracts')]],
   [[0.02, () => to('#credentials')], [0.25, async () => { const rows = await p.$$('#credentials tbody tr'); for (const r of rows) { const t = await r.evaluate((e) => e.textContent); if (t.includes('doc-analyst') && t.includes('synthetic:contracts')) { const [btn] = await r.$$('button'); if (btn) { await btn.evaluate((e) => e.classList.add('rec-ring')); await sleep(500); await btn.click(); return; } } } }], [0.55, () => agentClick(1, 'doc.read · synthetic:contracts')]],
-  [[0.02, () => to('#playground')], [0.12, () => click('Run all 13')]],
+  [[0.02, () => to('#playground')], [0.12, () => click('Run all 16')]],
   [[0.02, () => to('#audit')], [0.20, () => click('Verify live chains')], [0.58, () => click('Verify an edited copy')]],
   [[0, async () => { await p.evaluate(() => scrollTo({ top: 0, behavior: 'smooth' })); }]],
 ];
