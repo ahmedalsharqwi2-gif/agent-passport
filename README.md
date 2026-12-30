@@ -40,13 +40,28 @@ Three independently deployed origins, so verification never trusts the caller's 
 
 See docs/ARCHITECTURE.md and docs/SDK.md.
 
+## Team roles: the business owner and the person who configured the agent
+
+The owner session is the business: it holds the owner key, owns the agents, the data and the approvals. An
+**operator** is a teammate who builds and configures agents, with their own key and a **ceiling** the owner
+sets. The issuer enforces four rules:
+
+- only the owner adds a member, changes a role or changes a ceiling;
+- an operator configures an agent only inside its ceiling, checked before any approval row exists;
+- an operator cannot approve a sensitive request, even one it raised itself (403 `owner_only`);
+- an operator sees and revokes only the requests it made, and never reads the owner's audit log.
+
+So the person who set the agent up is never the person who signs off on it. Try it on the page: **Team** adds
+an operator with a ceiling, and **Run the role checks** runs the three refusals live against the issuer.
+Tests: `tests/team-roles.test.js`; playground scenarios 14 to 16.
+
 ## Run it locally
 
 Needs Node 22. Chrome for the browser checks.
 
 ```
 npm install
-npm test                          # unit, protocol and 13-scenario tests against three real localhost origins
+npm test                          # unit, protocol and 16-scenario tests against three real localhost origins
 npm run lint
 node scripts/dev-world.mjs        # site+issuer :8780, travel :8781, documents :8782, in-memory D1
 BASE=http://127.0.0.1:8780/ node scripts/e2e.mjs      # browser e2e (run in another terminal)
@@ -54,7 +69,7 @@ SPEC_DIR=/path/to/agentic-web node scripts/build-partners.mjs   # regenerate par
 SPEC_DIR=/path/to/agentic-web node scripts/compliance.mjs <live url>
 ```
 
-`npm test` runs 32 tests across five files (`tests/protocol.test.js`, `security.test.js`, `scenarios.test.js`, `hosted.test.js`, `modelproxy.test.js`) on plain `node:test`, with no browser and no network. CI runs the same suite plus lint on every push (`.github/workflows/ci.yml`).
+`npm test` runs 54 tests across six files (`tests/protocol.test.js`, `security.test.js`, `scenarios.test.js`, `team-roles.test.js`, `hosted.test.js`, `modelproxy.test.js`) on plain `node:test`, with no browser and no network. CI runs the same suite plus lint on every push (`.github/workflows/ci.yml`).
 
 ## Example: one request end to end
 
@@ -78,12 +93,12 @@ The caller supplies four things to `verifyHttpRequest`: the issuer JWKS, a revoc
 
 ```
 site/                     main app: UI, client SDK, issuer wiring, static assets
-site/sdk/                 protocol.js, service.js, issuer.js, client.js, scenarios.js, catalog.js
+site/sdk/                 protocol.js, service.js, issuer.js, client.js, team.js, scenarios.js, catalog.js
 functions/api/            issuer API (Cloudflare Pages Function, D1-backed)
 services/travel/          Passport Travel: verifier function + agentic website
 services/documents/       Passport Documents: verifier function + agentic website
 examples/                 minimal-service.mjs (one endpoint, 26 lines), third-party/ (installed-package use)
-tests/                    node:test suite: protocol, security, scenarios, hosted, model proxy
+tests/                    node:test suite: protocol, security, scenarios, team roles, hosted, model proxy
 scripts/                  dev-world.mjs, e2e.mjs, e2e-real.mjs, build-services.mjs, compliance.mjs, gen-issuer-key.mjs
 migrations/, schema.sql   D1 schema and migrations
 docs/                     architecture, SDK, threat model, completion matrix, compliance, video script
@@ -138,6 +153,7 @@ Verification is deliberately service-side: signature, issuer, audience, expiry, 
 - Holder binding: a stolen credential alone is not enough; requests are signed with the agent key.
 - Replay protection: one-time request identifiers are checked by the service.
 - Human approval for sensitive scopes, with revocation available to the owner.
+- Separation of duties: a team operator configures agents inside a ceiling the owner sets, and only the owner approves a sensitive request or changes the team.
 - Tamper-evident, hash-chained audit records for decisions.
 - Honest limits are documented above and in `SECURITY.md` / `docs/THREAT_MODEL.md`; this project is not independently audited.
 
