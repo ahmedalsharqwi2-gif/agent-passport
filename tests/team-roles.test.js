@@ -13,7 +13,6 @@ import { startWorld } from "./helpers/world.js";
 
 const post = (url, body, headers = {}) =>
   fetch(url, { method: "POST", headers: { "content-type": "application/json", ...headers }, body: JSON.stringify(body) });
-const get = (url, headers = {}) => fetch(url, { headers });
 const json = async (r) => ({ status: r.status, body: await r.json().catch(() => ({})) });
 
 async function world() {
