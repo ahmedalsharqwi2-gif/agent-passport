@@ -140,6 +140,25 @@ export async function verifyOwnerProof(token, { ownerJwk, sessionId, method, url
   } catch { return false; }
 }
 
+export const TYP_MEMBER = "ap-member+jwt";
+// A team operator proves control of their own key on each request. The claim names the member id, so a
+// proof signed for one member cannot be replayed as another, and the issuer only accepts it for a member
+// row of the same owner session.
+export async function signMemberProof({ memberKey, sessionId, memberId, memberKid, method, url, body = "", now = Date.now() }) {
+  const iat = Math.floor(now / 1000), u = new URL(url);
+  return new SignJWT({ htm: method.toUpperCase(), htu: u.origin + u.pathname, bh: await sha256b64url(body), mid: memberId })
+    .setProtectedHeader({ alg: ALG, kid: memberKid, typ: TYP_MEMBER }).setIssuer(sessionId).setIssuedAt(iat).setExpirationTime(iat + 60).setJti(globalThis.crypto.randomUUID()).sign(memberKey);
+}
+export async function verifyMemberProof(token, { memberJwk, sessionId, memberId, method, url, body = "", now = Date.now(), claimNonce }) {
+  try {
+    const { payload } = await jwtVerify(token, await importJWK(memberJwk, ALG), { algorithms: [ALG], issuer: sessionId, currentDate: new Date(now), clockTolerance: CLOCK_TOLERANCE_S, typ: TYP_MEMBER });
+    const u = new URL(url);
+    if (payload.mid !== memberId) return false;
+    if (payload.exp - payload.iat > 120 || payload.htm !== method.toUpperCase() || payload.htu !== u.origin + u.pathname || payload.bh !== await sha256b64url(body)) return false;
+    return await claimNonce(payload.jti, payload.exp + CLOCK_TOLERANCE_S);
+  } catch { return false; }
+}
+
 export const TYP_AGENT = "ap-agent+jwt";
 // An agent proves it holds its key when it asks the issuer for a credential (used by the hosted agent).
 export async function signAgentProof({ agentKey, agentId, agentKid, method, url, body = "", now = Date.now() }) {

@@ -1,7 +1,7 @@
 // AgentPassport browser/Node client. Agent and owner keys are non-extractable Ed25519 keys (WebCrypto via jose).
 // Works with any key store that has async get(name) / put(name, value): IndexedDB in the browser, a Map in tests.
 import { generateKeyPair, exportJWK } from "../vendor/jose/index.js";
-import { signHttpRequest, signOwnerProof, thumbprint } from "./protocol.js";
+import { signHttpRequest, signOwnerProof, signMemberProof, thumbprint } from "./protocol.js";
 
 export class MemoryKeyStore {
   constructor() { this.m = new Map(); }
@@ -71,6 +71,37 @@ export class AgentPassportClient {
     const a = await this.agent(agentId);
     return this.#post("/api/credentials/claim", { approvalId, agentJwk: a.jwk });
   }
+  // ---- Team roles ----
+  // An operator is a team member with its own non-extractable key and a ceiling the owner sets. The
+  // operator's key lives here in the browser too, so the demo can show the separation without a server.
+  async member(id) {
+    let m = await this.store.get("member:" + id);
+    if (!m) {
+      const kp = await generateKeyPair("EdDSA", { extractable: false });
+      const jwk = await exportJWK(kp.publicKey);
+      m = { id, key: kp.privateKey, jwk, kid: await thumbprint(jwk) };
+      await this.store.put("member:" + id, m);
+    }
+    return m;
+  }
+  async addMember(memberId, ceiling, role = "operator") {
+    const m = await this.member(memberId);
+    return this.ownerRequest("POST", "/api/team", { memberId, memberJwk: m.jwk, role, ceiling });
+  }
+  team() { return this.ownerRequest("GET", "/api/team"); }
+  async memberRequest(memberId, method, path, body) {
+    const m = await this.member(memberId);
+    const url = this.issuer + path, text = method === "POST" ? JSON.stringify(body ?? {}) : "";
+    const proof = await signMemberProof({ memberKey: m.key, sessionId: this.owner.sessionId, memberId, memberKid: m.kid, method, url, body: text });
+    const r = await this.fetch(url, { method, headers: { "content-type": "application/json", "x-session": this.owner.sessionId, "x-member": memberId, "x-member-proof": proof }, body: method === "POST" ? text : undefined });
+    return { status: r.status, body: await r.json().catch(() => ({})) };
+  }
+  async operatorCredential(memberId, agentId, service, capabilities, ttlSeconds = 300) {
+    const a = await this.agent(agentId);
+    return this.memberRequest(memberId, "POST", "/api/credentials", { agentId: a.id, agentJwk: a.jwk, audience: this.services[service], capabilities, ttlSeconds });
+  }
+  operatorDecide(memberId, approvalId, decision) { return this.memberRequest(memberId, "POST", `/api/approvals/${approvalId}/decision`, { decision }); }
+  operatorTeam(memberId, body) { return this.memberRequest(memberId, "POST", "/api/team", body); }
   decide(approvalId, decision, limitScopes) { return this.ownerRequest("POST", `/api/approvals/${approvalId}/decision`, { decision, ...(limitScopes ? { limitScopes } : {}) }); }
   revoke(target) { return this.ownerRequest("POST", "/api/revocations", target); }
   approvals() { return this.ownerRequest("GET", "/api/approvals"); }
