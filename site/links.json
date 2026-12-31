@@ -1,6 +1,10 @@
 {
   "version": 1,
   "networks": {
-    "passport": {}
+    "passport": {
+      "counterparty_check": "https://foxapis.com/agentic/counterparty_check",
+      "evidence_gate": "https://evidence-gate-oaw.netlify.app/evidence_gate",
+      "agentlens_mesh": "https://agentlens-murex.vercel.app/agentlens_mesh"
+    }
   }
 }
