@@ -155,7 +155,7 @@ test("the public chain proof shows integrity without identity", async () => {
     const issued = await (await post(`${w.issuer}/api/credentials`, body, await s.headers(`${w.issuer}/api/credentials`, "POST", JSON.stringify(body)))).json();
     await s.invoke(w, "travel", issued.credential, { agentId: "agent_chain01" });
     const chain = await (await get(`${w.travel}/api/chain`)).json();
-    assert.deepEqual(Object.keys(chain).sort(), ["chains", "checked", "length", "note", "service", "valid"]);
+    assert.deepEqual(Object.keys(chain).sort(), ["chains", "checked", "length", "note", "service", "unowned", "valid"]);
     assert.equal(chain.valid, true);
     assert.ok(chain.length > 0);
     assert.ok(chain.chains >= 1);
