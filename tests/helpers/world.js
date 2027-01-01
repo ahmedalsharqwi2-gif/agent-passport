@@ -22,7 +22,7 @@ function listen(handler, env) {
   });
 }
 
-export async function startWorld({ clock, modelImpl, env: extraEnv } = {}) {
+export async function startWorld({ clock, modelImpl, env: extraEnv, serviceFetch } = {}) {
   const { privateKey, publicKey } = await generateKeyPair("EdDSA", { extractable: true });
   const issuerPrivate = JSON.stringify(await exportJWK(privateKey));
   const DB = createD1();
@@ -38,8 +38,8 @@ export async function startWorld({ clock, modelImpl, env: extraEnv } = {}) {
   Object.assign(ports, { issuer: i.origin, travel: t.origin, documents: d.origin });
   const allowed = [app.origin];
   cell.issuer = createIssuer({ issuerUrl: i.origin, allowedOrigins: allowed, allowedAudiences: () => [t.origin, d.origin], modelImpl });
-  cell.travel = createService({ id: "travel", name: SERVICES.travel.name, catalog: SERVICES.travel.capabilities, resources: travelResources, issuerUrl: i.origin, allowedOrigins: allowed, rateLimit: 1000 });
-  cell.docs = createService({ id: "documents", name: SERVICES.documents.name, catalog: SERVICES.documents.capabilities, resources: documentResources, issuerUrl: i.origin, allowedOrigins: allowed, rateLimit: 1000 });
+  cell.travel = createService({ id: "travel", name: SERVICES.travel.name, catalog: SERVICES.travel.capabilities, resources: travelResources, issuerUrl: i.origin, allowedOrigins: allowed, rateLimit: 1000, ...(serviceFetch ? { fetchImpl: serviceFetch } : {}) });
+  cell.docs = createService({ id: "documents", name: SERVICES.documents.name, catalog: SERVICES.documents.capabilities, resources: documentResources, issuerUrl: i.origin, allowedOrigins: allowed, rateLimit: 1000, ...(serviceFetch ? { fetchImpl: serviceFetch } : {}) });
   void state; void publicKey;
   return { ...ports, DB, app, close: () => Promise.all([i, t, d].map((x) => new Promise((r) => x.server.close(r)))) };
 }
