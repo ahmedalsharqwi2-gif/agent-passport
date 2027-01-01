@@ -79,6 +79,9 @@ export function createService({ id, name, catalog, resources, issuerUrl, allowed
           length: rows.length,
           chains: check.chains,
           valid: check.ok,
+          // Owner chains and unowned rows are reported apart: a row with no owner cannot be verified as
+          // anyone's chain, and folding it into `valid` would hide which part actually failed.
+          unowned: check.unowned,
           note: "Public proof only. Which agent asked for what is in the owner-only log.",
           checked: new Date(now).toISOString(),
         });

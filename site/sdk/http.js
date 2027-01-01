@@ -45,7 +45,9 @@ export async function appendAudit(db, service, event, now = Date.now(), session 
     // seq stays global to the service so the order of everything is one line; prev links each row to the last
     // row of the same owner session, so one owner's slice is a chain they can export and verify alone.
     const last = await db.prepare("SELECT seq FROM audit WHERE service = ? ORDER BY seq DESC LIMIT 1").bind(service).first();
-    const own = await db.prepare("SELECT hash FROM audit WHERE service = ? AND session = ? ORDER BY seq DESC LIMIT 1").bind(service, session).first();
+    // `session = ?` never matches NULL in SQLite, so a row written without an owner session used to start a
+    // new "genesis" link every time and broke the chain at the second such row. `session IS ?` is NULL-safe.
+    const own = await db.prepare("SELECT hash FROM audit WHERE service = ? AND session IS ? ORDER BY seq DESC LIMIT 1").bind(service, session).first();
     const seq = last ? last.seq + 1 : 0, prev = own ? own.hash : "genesis";
     const ts = new Date(now).toISOString(), ev = JSON.stringify(event);
     const hash = await sha256hex(JSON.stringify({ service, seq, ts, event: ev, prev }));
@@ -93,12 +95,18 @@ export async function verifyAuditChains(service, rows) {
     if (!groups.has(k)) groups.set(k, []);
     groups.get(k).push(r);
   }
-  for (const group of groups.values()) {
+  // Rows written without an owner session cannot be attributed to anyone, so they are checked as their own
+  // group and reported separately instead of being folded into the owner chains. A break there is still shown.
+  const unowned = { rows: 0, intact: null, brokenAt: null };
+  let chains = 0;
+  for (const [k, group] of groups) {
     group.sort((a, b) => a.seq - b.seq);
     const v = await verifyAuditRows(service, group);
-    if (!v.ok) return { ok: false, brokenAt: v.brokenAt, chains: groups.size };
+    if (k === "") { unowned.rows = group.length; unowned.intact = v.ok; unowned.brokenAt = v.brokenAt; continue; }
+    chains++;
+    if (!v.ok) return { ok: false, brokenAt: v.brokenAt, chains, unowned };
   }
-  return { ok: true, brokenAt: null, chains: groups.size };
+  return { ok: true, brokenAt: null, chains, unowned };
 }
 
 // Verify a (possibly exported) chain in ascending order. Returns { ok, brokenAt }.
