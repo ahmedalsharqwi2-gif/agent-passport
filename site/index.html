@@ -75,6 +75,16 @@
     <section id="playground" aria-labelledby="pg-h">
       <h2 id="pg-h">Playground: 16 scenarios</h2>
       <p>Each scenario makes real signed HTTP calls to the issuer and the partner services. The expected outcome is written first, and PASS means the service did what is expected. While a run is in progress the page names the scenario it is on, here and on that scenario's row.</p>
+      <figure class="card" id="external-review">
+        <blockquote style="margin:0">
+          <p>An AI-assisted external review exercised the 13 scenarios available in the public AgentPassport playground on 28 December 2026.</p>
+          <p>All 13 showed the expected results.</p>
+          <p>Replay rejection (409) and scope/revocation denial (403) stayed distinct.</p>
+          <p>The synthetic contract-injection scenario was blocked in the playground.</p>
+          <p>This is a scoped demo result, not production security certification; issuer-outage behavior remains untested.</p>
+        </blockquote>
+        <figcaption class="note" style="margin-top:.6rem">Ömer Faruk Alibal, Founder, ORCHNES · <a href="https://github.com/orchnesai/orchnes-cli">github.com/orchnesai/orchnes-cli</a></figcaption>
+      </figure>
       <div class="row"><button id="run-all" type="button">Run all 16</button><span id="play-summary" role="status"></span></div>
       <p id="play-now" class="play-now" role="status" hidden></p>
       <progress id="play-progress" max="16" value="0" hidden aria-label="Scenarios completed"></progress>
