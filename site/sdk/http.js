@@ -68,6 +68,12 @@ export async function bindAgent(db, id, session, thumb, now = Date.now()) {
   const row = await db.prepare("SELECT session, thumb FROM agents WHERE id = ?").bind(id).first();
   if (!row) {
     await db.prepare("INSERT OR IGNORE INTO agents (id, session, thumb, created) VALUES (?, ?, ?, ?)").bind(id, session, thumb, new Date(now).toISOString()).run();
+    // INSERT OR IGNORE reports nothing about what it did, so read the row back: two concurrent first
+    // registrations of the same id must not both be told they own it.
+    const check = await db.prepare("SELECT session, thumb FROM agents WHERE id = ?").bind(id).first();
+    if (!check || check.session !== session || check.thumb !== thumb) {
+      return { ok: false, reason: "this agent id was claimed by another key or session" };
+    }
     return { ok: true, bound: true };
   }
   if (row.thumb === thumb) return { ok: true, bound: false };

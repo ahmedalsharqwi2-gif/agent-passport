@@ -23,12 +23,17 @@ export function createService({ id, name, catalog, resources, issuerUrl, allowed
     return v;
   }
   // Revocation is checked live on every request (no cache), so a revoke takes effect on the next call.
+  // A successful response is not enough: it has to be a well-formed answer for this credential. A body without
+  // an explicit boolean, or one that answers for a different jti, is treated as unavailable so the request fails
+  // closed instead of reading as "not revoked".
   async function isRevoked(jti) {
     try {
       const r = await fetchImpl(`${issuerUrl}/api/status?jti=${encodeURIComponent(jti)}`);
       if (!r.ok) return "unavailable";
-      const v = await r.json();
-      return !!v.revoked;
+      let v;
+      try { v = await r.json(); } catch { return "unavailable"; }
+      if (!v || typeof v !== "object" || typeof v.revoked !== "boolean" || v.jti !== jti) return "unavailable";
+      return v.revoked;
     } catch { return "unavailable"; }
   }
 
@@ -73,10 +78,18 @@ export function createService({ id, name, catalog, resources, issuerUrl, allowed
       if (request.method === "GET" && url.pathname === "/api/chain") {
         const { results } = await db.prepare("SELECT seq, ts, event, prev, hash, session FROM audit WHERE service = ? ORDER BY seq ASC LIMIT 5000").bind(id).all();
         const rows = results.map((r) => ({ ...r, event: JSON.parse(r.event) }));
+        const totalRow = await db.prepare("SELECT COUNT(*) AS n FROM audit WHERE service = ?").bind(id).first();
+        const total = Number(totalRow?.n ?? rows.length);
+        const firstSeq = rows.length ? rows[0].seq : null, lastSeq = rows.length ? rows[rows.length - 1].seq : null;
+        const coverage = rows.length >= total ? "full" : "partial";
         const check = await verifyAuditChains(id, rows);
         return reply({
           service: id,
           length: rows.length,
+          total,
+          firstSeq,
+          lastSeq,
+          coverage,
           chains: check.chains,
           valid: check.ok,
           // Owner chains and unowned rows are reported apart: a row with no owner cannot be verified as

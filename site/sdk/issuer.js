@@ -141,8 +141,12 @@ export function createIssuer({ issuerUrl, allowedOrigins = [], allowedAudiences,
         if (chainCache.body && now - chainCache.at < 30000) return reply(chainCache.body);
         const { results } = await db.prepare("SELECT seq, ts, event, prev, hash, session FROM audit WHERE service = 'issuer' ORDER BY seq ASC LIMIT 5000").all();
         const rows = results.map((r) => ({ ...r, event: JSON.parse(r.event) }));
+        const totalRow = await db.prepare("SELECT COUNT(*) AS n FROM audit WHERE service = 'issuer'").first();
+        const total = Number(totalRow?.n ?? rows.length);
+        const firstSeq = rows.length ? rows[0].seq : null, lastSeq = rows.length ? rows[rows.length - 1].seq : null;
+        const coverage = rows.length >= total ? "full" : "partial";
         const check = await verifyAuditChains("issuer", rows);
-        const body = { service: "issuer", length: rows.length, chains: check.chains, valid: check.ok, note: "Public proof only. Which agent asked for what is in the owner-only log.", checked: new Date(now).toISOString() };
+        const body = { service: "issuer", length: rows.length, total, firstSeq, lastSeq, coverage, chains: check.chains, valid: check.ok, unowned: check.unowned, note: "Public proof only. Which agent asked for what is in the owner-only log.", checked: new Date(now).toISOString() };
         chainCache = { at: now, body };
         return reply(body);
       }
